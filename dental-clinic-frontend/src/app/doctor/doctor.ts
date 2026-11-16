@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { Subscription, merge } from 'rxjs';
 import { SessionLifecycleService } from '../core/auth/session-lifecycle.service';
+import { ThemeService } from '../core/theme/theme.service';
 import { SessionService } from '../core/auth/session.service';
 import { AppLanguageService } from '../core/i18n/app-language.service';
 import { LanguageSwitcherComponent } from '../core/i18n/language-switcher.component';
@@ -55,7 +56,7 @@ export class Doctor implements OnInit, OnDestroy {
   searchOpen = false;
   searchQuery = '';
   currentDateTime = '';
-  darkMode = false;
+  readonly theme = inject(ThemeService);
   doctor = { fullName: '', role: 'Doctor', avatar: 'U' };
   searchPatients: TreatmentPatientSummary[] = [];
   searchAppointments: Appointment[] = [];
@@ -76,7 +77,6 @@ export class Doctor implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     if (!isPlatformBrowser(this.platformId)) return;
-    this.darkMode = localStorage.getItem('doctor-theme') === 'dark';
     this.updateClock();
     this.clockTimer = setInterval(() => this.updateClock(), 60_000);
     this.realtimeSubscriptions.add(this.language.language$.subscribe(() => {
@@ -170,9 +170,26 @@ export class Doctor implements OnInit, OnDestroy {
     }
   }
 
+  get isSidebarVisible(): boolean {
+    return this.isMobile() ? this.mobileMenuOpen : !this.theme.sidebarCollapsed();
+  }
+
+  toggleSidebar(): void {
+    if (this.isMobile()) this.mobileMenuOpen = !this.mobileMenuOpen;
+    else this.theme.toggleSidebar();
+  }
+
+  closeSidebar(): void {
+    if (this.isMobile()) this.mobileMenuOpen = false;
+    else if (!this.theme.sidebarCollapsed()) this.theme.toggleSidebar();
+  }
+
+  private isMobile(): boolean {
+    return typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches;
+  }
+
   toggleTheme(): void {
-    this.darkMode = !this.darkMode;
-    localStorage.setItem('doctor-theme', this.darkMode ? 'dark' : 'light');
+    this.theme.toggleTheme();
   }
 
   clearSearch(): void {

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { Subscription, merge } from 'rxjs';
 import { SessionLifecycleService } from '../core/auth/session-lifecycle.service';
+import { ThemeService } from '../core/theme/theme.service';
 import { SessionService } from '../core/auth/session.service';
 import { AppLanguageService } from '../core/i18n/app-language.service';
 import { LanguageSwitcherComponent } from '../core/i18n/language-switcher.component';
@@ -31,6 +32,7 @@ export class Secretaire implements OnInit, OnDestroy {
 
   secretary = { id: 0, fullName: '', role: 'Medical secretary', avatar: 'U' };
   notifications: { count: number; userId?: number; title: string; message: string; time: string; read: boolean }[] = [];
+  readonly theme = inject(ThemeService);
   mobileMenuOpen = false;
   notificationsOpen = false;
   private notificationRequest?: Subscription;
@@ -147,6 +149,28 @@ export class Secretaire implements OnInit, OnDestroy {
       minute: '2-digit',
     }).format(new Date());
     this.cdr.markForCheck();
+  }
+
+  get isSidebarVisible(): boolean {
+    return this.isMobile() ? this.mobileMenuOpen : !this.theme.sidebarCollapsed();
+  }
+
+  toggleSidebar(): void {
+    if (this.isMobile()) this.mobileMenuOpen = !this.mobileMenuOpen;
+    else this.theme.toggleSidebar();
+  }
+
+  closeSidebar(): void {
+    if (this.isMobile()) this.mobileMenuOpen = false;
+    else if (!this.theme.sidebarCollapsed()) this.theme.toggleSidebar();
+  }
+
+  private isMobile(): boolean {
+    return typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches;
+  }
+
+  toggleTheme(): void {
+    this.theme.toggleTheme();
   }
 
   logout(): void {

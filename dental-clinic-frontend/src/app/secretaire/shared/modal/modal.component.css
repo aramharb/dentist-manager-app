@@ -46,7 +46,7 @@
   border: 0;
   border-radius: 16px;
   color: var(--primary-dark);
-  background: rgba(237, 246, 253, 0.95);
+  background: var(--surface-soft);
   box-shadow: 0 12px 26px rgba(24, 95, 142, 0.09);
 }
 

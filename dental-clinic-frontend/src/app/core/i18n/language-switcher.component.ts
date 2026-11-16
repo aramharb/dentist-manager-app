@@ -51,11 +51,11 @@ import { AppLanguage } from './translations';
       background: linear-gradient(135deg, #1689e8, #06b6d4);
       box-shadow: 0 6px 14px rgba(22, 137, 232, .24);
     }
-    :host-context(.dark-mode) .language-switcher {
+    :host-context([data-theme="dark"]) .language-switcher {
       border-color: rgba(125, 169, 201, .25);
       background: rgba(24, 54, 76, .94);
     }
-    :host-context(.dark-mode) button { color: #b9d2e5; }
+    :host-context([data-theme="dark"]) button { color: #b9d2e5; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -15,7 +15,7 @@
 .nav-item:hover,
 .nav-item.active {
   color: var(--primary-dark);
-  background: rgba(232, 250, 255, 0.95);
+  background: var(--surface-soft);
   transform: translateX(2px);
 }
 

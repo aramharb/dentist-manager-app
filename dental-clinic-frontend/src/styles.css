@@ -1,8 +1,11 @@
-﻿:root {
+:root {
   color-scheme: light;
   --bg: #f4f8fc;
   --surface: rgba(255, 255, 255, 0.9);
   --surface-solid: #ffffff;
+  --surface-soft: #f1f8fc;
+  --surface-accent: #e9f8fc;
+  --on-primary: #ffffff;
   --text: #103149;
   --muted: #5f7284;
   --primary: #1689e8;
@@ -16,6 +19,41 @@
   --radius: 18px;
   --space: 20px;
   font-family: 'Inter', 'Segoe UI', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b1a24;
+  --surface: rgba(16, 36, 49, 0.92);
+  --surface-solid: #12293a;
+  --surface-soft: #183548;
+  --surface-accent: #17394a;
+  --text: #e7f4fa;
+  --muted: #9cb3c0;
+  --primary-dark: #70d5ed;
+  --line: #2b4659;
+  --shadow: 0 22px 54px rgba(0, 0, 0, 0.4);
+}
+
+:root[data-theme='dark'] body {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(6, 182, 212, 0.1), transparent 22rem),
+    linear-gradient(180deg, #091720 0%, #0b1a24 100%);
+}
+
+:root[data-theme='dark'] body::before {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+}
+
+:root[data-theme='dark'] input,
+:root[data-theme='dark'] select,
+:root[data-theme='dark'] textarea {
+  color: var(--text);
+}
+
+:root[data-theme='dark'] input::placeholder,
+:root[data-theme='dark'] textarea::placeholder {
+  color: var(--muted);
 }
 
 * {
@@ -158,5 +196,19 @@ html[dir='rtl'] .timeline-appointment {
   html[dir='rtl'] .notification-panel {
     right: auto;
     left: 12px;
+  }
+}
+
+html[dir='rtl'] .workspace {
+  transition: margin 0.25s ease;
+}
+
+@media (min-width: 901px) {
+  html[dir='rtl'] .secretary-shell.nav-collapsed .sidebar {
+    transform: translateX(110%);
+  }
+
+  html[dir='rtl'] .secretary-shell.nav-collapsed .workspace {
+    margin-right: 0;
   }
 }
