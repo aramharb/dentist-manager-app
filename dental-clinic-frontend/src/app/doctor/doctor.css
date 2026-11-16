@@ -1,13 +1,5 @@
 @import '../secretaire/secretaire.css';
 
-.doctor-shell .hero-copy {
-  min-width: 0;
-}
-
-.doctor-shell .search-shell {
-  min-width: 0;
-}
-
 .language-chip {
   display: inline-flex;
   align-items: center;
@@ -18,17 +10,6 @@
   color: var(--primary-dark);
   background: var(--surface-soft);
   font-weight: 800;
-}
-
-.doctor-shell .profile {
-  min-width: max-content;
-}
-
-.doctor-shell .profile small {
-  display: block;
-  max-width: 205px;
-  margin-top: 3px;
-  white-space: nowrap;
 }
 
 .doctor-shell .logo,

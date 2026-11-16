@@ -20,15 +20,19 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 import com.example.demo.security.AuthenticationException;
 import com.example.demo.security.ClinicPrincipal;
 import com.example.demo.security.JwtTokenService;
+import com.example.demo.service.UserPresenceService;
 
 @Configuration
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final JwtTokenService tokenService;
     private final ThreadPoolTaskScheduler heartbeatScheduler;
+    private final String[] allowedOrigins;
 
     public WebSocketConfig(JwtTokenService tokenService,
-            @Qualifier("presenceHeartbeatScheduler") ThreadPoolTaskScheduler heartbeatScheduler) {
+            @Qualifier("presenceHeartbeatScheduler") ThreadPoolTaskScheduler heartbeatScheduler,
+            @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:http://localhost:4200,http://127.0.0.1:4200}") String[] allowedOrigins) {
+        this.allowedOrigins = allowedOrigins;
         this.tokenService = tokenService;
         this.heartbeatScheduler = heartbeatScheduler;
     }
@@ -53,7 +57,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns("http://localhost:*", "http://127.0.0.1:*");
+                .setAllowedOrigins(allowedOrigins);
+    }
+
+    private static boolean isOwnPresenceTopic(StompHeaderAccessor accessor) {
+        return accessor.getUser() instanceof ClinicPrincipal principal && principal.cabinetId() != null
+                && UserPresenceService.presenceTopic(principal.cabinetId()).equals(accessor.getDestination());
     }
 
     @Override
@@ -67,7 +76,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                     if (authorization == null || !authorization.startsWith("Bearer ")) {
                         throw new AuthenticationException("Authentication token is required.");
                     }
-                    accessor.setUser(tokenService.verify(authorization.substring(7).trim()));
+                    ClinicPrincipal connecting = tokenService.verify(authorization.substring(7).trim());
+                    if (connecting.hasRole(ClinicPrincipal.CLIENT_ROLE)) {
+                        throw new AuthenticationException("Client accounts cannot open a staff connection.");
+                    }
+                    accessor.setUser(connecting);
                 }
                 if (accessor != null && StompCommand.SUBSCRIBE.equals(accessor.getCommand())
                         && !"/user/queue/messages".equals(accessor.getDestination())
@@ -75,7 +88,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                         && !"/user/queue/staff-actions".equals(accessor.getDestination())
                         && !"/user/queue/schedule".equals(accessor.getDestination())
                         && !"/user/queue/treatments".equals(accessor.getDestination())
-                        && !"/topic/presence".equals(accessor.getDestination())) {
+                        && !isOwnPresenceTopic(accessor)) {
                     throw new AuthenticationException("Subscription is not allowed.");
                 }
                 if (accessor != null && StompCommand.SUBSCRIBE.equals(accessor.getCommand())

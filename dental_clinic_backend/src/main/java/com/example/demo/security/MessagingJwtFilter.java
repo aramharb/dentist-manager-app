@@ -3,6 +3,7 @@ package com.example.demo.security;
 import java.io.IOException;
 import java.security.Principal;
 
+import com.example.demo.tenant.CabinetContext;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -28,7 +29,11 @@ public class MessagingJwtFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         return HttpMethod.OPTIONS.matches(request.getMethod())
                 || !path.startsWith("/api/")
-                || path.equals("/api/login");
+                || path.equals("/api/login")
+                || path.startsWith("/api/invitations/")
+                || path.startsWith("/api/public/")
+                || path.equals("/api/client/register")
+                || path.equals("/api/client/login");
     }
 
     @Override
@@ -36,7 +41,21 @@ public class MessagingJwtFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         try {
             ClinicPrincipal principal = tokenService.verify(bearerToken(request.getHeader(HttpHeaders.AUTHORIZATION)));
-            filterChain.doFilter(new PrincipalRequest(request, principal), response);
+            // Client accounts live in their own id space: they may only use /api/client, and staff
+            // may not use it, so an account id can never be mistaken for a staff user id.
+            boolean clientPath = request.getRequestURI().startsWith("/api/client/");
+            if (clientPath != principal.hasRole(ClinicPrincipal.CLIENT_ROLE)) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                response.getWriter().write("{\"status\":403,\"error\":\"Forbidden\",\"messages\":[\"This account cannot use this resource.\"]}");
+                return;
+            }
+            CabinetContext.set(principal.cabinetId());
+            try {
+                filterChain.doFilter(new PrincipalRequest(request, principal), response);
+            } finally {
+                CabinetContext.clear();
+            }
         } catch (AuthenticationException exception) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
