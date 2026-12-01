@@ -29,6 +29,8 @@ interface CalendarDayCell {
   state: CalendarState;
   appointmentCount: number;
   availableDoctorCount: number;
+  freeDoctorCount: number;
+  workingDoctorCount: number;
   doctorIndicators: DoctorAvailabilityIndicator[];
 }
 
@@ -277,6 +279,8 @@ export class AppointmentsComponent implements OnInit, OnDestroy {
         state,
         appointmentCount,
         availableDoctorCount: availableDoctors.length,
+        freeDoctorCount: doctorIndicators.filter((doctor) => doctor.bookable).length,
+        workingDoctorCount: doctorIndicators.filter((doctor) => doctor.working).length,
         doctorIndicators,
       };
     });

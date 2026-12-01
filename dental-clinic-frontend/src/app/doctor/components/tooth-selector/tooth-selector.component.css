@@ -2,23 +2,23 @@
 .odontogram-toolbar, .selection-actions, .mouth-line, .legend { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .odontogram-toolbar strong, .odontogram-toolbar small { display: block; }
 .odontogram-toolbar small { margin-top: 2px; color: var(--muted); }
-.selection-actions button { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; background: var(--surface-solid); color: var(--text); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.selection-actions button { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; background: var(--surface-solid); color: var(--text); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
 .selection-actions button.active { border-color: #0796c7; background: var(--surface-soft); color: #075c7a; }
 .selection-actions .clear-button { color: var(--muted); }
 .arch { display: grid; gap: 6px; min-width: 720px; }
-.arch-label { text-align: center; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.arch-label { text-align: center; color: var(--muted); font-size: 13px; font-weight: 800; text-transform: uppercase; }
 .jaw { display: grid; grid-template-columns: repeat(16, minmax(34px, 1fr)); gap: 5px; align-items: end; }
 .jaw.lower { align-items: start; }
 .tooth { position: relative; min-height: 82px; border: 1px solid transparent; border-radius: 6px; padding: 5px 2px; background: transparent; color: var(--muted); cursor: pointer; display: grid; justify-items: center; align-content: center; gap: 2px; transition: background .16s ease, border-color .16s ease, transform .16s ease; }
 .tooth:hover { transform: translateY(-2px); border-color: #b8d0dd; background: var(--surface-soft); }
 .tooth.arch-gap { margin-left: 7px; }
-.tooth strong { font-size: 11px; line-height: 1; }
+.tooth strong { font-size: 13px; line-height: 1; }
 .tooth-crown { width: 28px; height: 25px; border: 2px solid currentColor; border-radius: 9px 9px 6px 6px; background: white; box-shadow: inset 0 -5px 0 rgba(90, 112, 126, .08); }
 .roots { display: flex; gap: 3px; height: 23px; }
 .roots i { display: block; width: 5px; height: 23px; border: 2px solid currentColor; border-top: 0; border-radius: 0 0 8px 8px; transform: rotate(5deg); opacity: .65; }
 .roots i:last-child { transform: rotate(-5deg); }
-.tooth em { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: #173f57; color: white; font-size: 9px; font-style: normal; font-weight: 900; }
-.mouth-line { min-width: 720px; color: var(--muted); font-size: 10px; text-transform: uppercase; }
+.tooth em { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: #173f57; color: white; font-size: 11px; font-style: normal; font-weight: 900; }
+.mouth-line { min-width: 720px; color: var(--muted); font-size: 12px; text-transform: uppercase; }
 .mouth-line i { flex: 1; height: 10px; border-top: 1px solid #bdcfd9; border-radius: 50%; }
 .selected { border-color: #0796c7; background: var(--surface-soft); color: #05749b; }
 .completed { color: #16815a; background: var(--surface-soft); }
@@ -27,7 +27,7 @@
 .missing { color: #c4424f; background: var(--surface-soft); opacity: .7; }
 .implant { color: #6553b8; background: var(--surface-soft); }
 .crown { color: #087f91; background: var(--surface-soft); }
-.legend { justify-content: center; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.legend { justify-content: center; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .legend span { display: flex; align-items: center; gap: 5px; }
 .legend i { width: 8px; height: 8px; border-radius: 50%; background: #c7d4dc; }
 .legend .planned-dot { background: #7b8d9d; }

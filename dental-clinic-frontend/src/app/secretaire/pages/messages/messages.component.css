@@ -4,8 +4,8 @@
 .person-card { flex-shrink: 0; }
 .person-card:disabled { cursor: default; opacity: .65; }
 .people-search { padding: 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; width: 100%; box-sizing: border-box; }
-.connection-label { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
-.composer-hint { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 11px; }
+.connection-label { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
+.composer-hint { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 13px; }
 .person-card:focus-visible, .primary-button:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
 @media (max-width: 850px) {
   .messenger-shell { height: min(680px, calc(100dvh - 120px)); min-height: 520px; }
@@ -47,7 +47,7 @@
 .panel-head span {
   display: block;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 900;
   text-transform: uppercase;
 }
@@ -105,7 +105,7 @@
   border-radius: 50%;
   background: var(--surface-soft);
   color: #086988;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 900;
 }
 
@@ -128,7 +128,7 @@
 .avatar.large {
   width: 50px;
   height: 50px;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .person-copy {
@@ -147,12 +147,12 @@
 
 .person-copy strong {
   color: var(--text);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .person-copy small {
   color: #0b779b;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 900;
   text-transform: uppercase;
 }
@@ -173,7 +173,7 @@
 
 .person-copy em {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   font-style: normal;
 }
 
@@ -185,7 +185,7 @@
   border-radius: 50%;
   background: #b43345;
   color: #fff;
-  font-size: 10px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 900;
 }
@@ -212,7 +212,7 @@
 .chat-head p {
   margin: 0 0 2px;
   color: #0b779b;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 900;
   text-transform: uppercase;
 }
@@ -220,7 +220,7 @@
 .chat-head h2 {
   margin: 0;
   color: var(--text);
-  font-size: 20px;
+  font-size: 21px;
 }
 
 .message-stack {
@@ -263,7 +263,7 @@
 .bubble small {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .empty-thread {
@@ -277,12 +277,12 @@
 
 .empty-thread strong {
   color: var(--text);
-  font-size: 18px;
+  font-size: 19px;
 }
 
 .empty-thread span {
   margin-top: 5px;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .composer {
@@ -334,7 +334,7 @@
 }
 
 .send-arrow {
-  font-size: 18px;
+  font-size: 19px;
   line-height: 1;
 }
 
@@ -345,7 +345,7 @@
   border-radius: 8px;
   background: var(--surface-soft);
   color: var(--text);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 800;
 }
 
@@ -369,7 +369,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 18px;
+  font-size: 19px;
   cursor: pointer;
 }
 

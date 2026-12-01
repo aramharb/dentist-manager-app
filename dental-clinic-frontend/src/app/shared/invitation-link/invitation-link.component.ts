@@ -21,9 +21,9 @@ import { Invitation } from '../../admin/admin-user.service';
   `,
   styles: [
     `
-      .invitation p { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+      .invitation p { margin: 0 0 12px; color: var(--muted); font-size: 16px; line-height: 1.5; }
       .link-row { display: flex; gap: 8px; }
-      input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font: inherit; font-size: 13px; background: #f7fbff; }
+      input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font: inherit; font-size: 15px; background: #f7fbff; }
       button { padding: 10px 16px; border: 0; border-radius: 12px; color: white; font: inherit; font-weight: 700; cursor: pointer; background: linear-gradient(135deg, var(--primary), var(--cyan)); }
     `,
   ],

@@ -47,7 +47,7 @@
 
 .doctor-stat-strip .summary-card span {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 900;
   letter-spacing: .07em;
   text-transform: uppercase;
@@ -61,7 +61,7 @@
 
 .doctor-stat-strip .summary-card small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.3;
 }
 
@@ -78,7 +78,7 @@
   display: inline-block;
   margin-bottom: 5px;
   color: #087b67;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -97,7 +97,7 @@
 
 .staff-action-footer span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -107,7 +107,7 @@
   border-radius: 8px;
   color: #087b67;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 800;
   padding: 6px 11px;
 }
@@ -118,13 +118,13 @@
 }
 
 .notification-error {
-  background: #fff1f2;
-  border: 1px solid #fecdd3;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
   border-radius: 10px;
   color: #be123c;
   margin: 10px 16px;
   padding: 10px 12px;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .notification-empty {

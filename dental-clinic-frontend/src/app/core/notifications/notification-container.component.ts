@@ -24,7 +24,7 @@ import { NotificationService, AppNotification } from './notification.service';
     .app-toast.clickable { cursor: pointer; }
     .app-toast strong { display: block; margin-bottom: 4px; }
     .app-toast p { margin: 0; color: var(--muted, #475569); line-height: 1.4; overflow-wrap: anywhere; }
-    .app-toast button { align-self: flex-start; border: 0; background: transparent; color: #64748b; font-size: 20px; cursor: pointer; }
+    .app-toast button { align-self: flex-start; border: 0; background: transparent; color: #64748b; font-size: 21px; cursor: pointer; }
     @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
   `,
 })
