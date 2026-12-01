@@ -8,6 +8,7 @@ import com.example.demo.entity.Cabinet;
 
 public interface CabinetRepository extends JpaRepository<Cabinet, Long> {
     List<Cabinet> findAllByOrderByNameAsc();
+    java.util.Optional<Cabinet> findByCodeIgnoreCase(String code);
     boolean existsByCodeIgnoreCase(String code);
     boolean existsByNameIgnoreCase(String name);
     boolean existsByCodeIgnoreCaseAndIdNot(String code, Long id);

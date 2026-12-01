@@ -1,6 +1,5 @@
 package com.example.demo.service;
 
-import java.util.Arrays;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,7 +14,7 @@ import com.example.demo.repository.CabinetRepository;
 /** Name, owner, colour and pictures of a cabinet: edited by its manager or the admin, shown to clients. */
 @Service
 public class CabinetBrandingService {
-    public static final long MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+    public static final long MAX_IMAGE_BYTES = ImageTypes.MAX_IMAGE_BYTES;
 
     public record Image(String contentType, byte[] data) {}
 
@@ -50,9 +49,7 @@ public class CabinetBrandingService {
     public BrandingDto.Response saveImage(Long cabinetId, String kind, byte[] data) {
         find(cabinetId);
         requireKind(kind);
-        if (data == null || data.length == 0) throw new IllegalArgumentException("The image is empty.");
-        if (data.length > MAX_IMAGE_BYTES) throw new IllegalArgumentException("The image must be 2 MB or smaller.");
-        String contentType = sniff(data);
+        String contentType = ImageTypes.requireImage(data);
         jdbc.update("""
                 insert into cabinet_image (cabinet_id, kind, content_type, data, updated_at)
                 values (?, ?, ?, ?, now())
@@ -87,22 +84,6 @@ public class CabinetBrandingService {
         return new BrandingDto.Response(cabinetId, cabinet.getName(), cabinet.getOwnerName(), cabinet.getTagline(),
                 cabinet.getPrimaryColor(), cabinet.getAddress(), cabinet.getPhoneNumber(), cabinet.getEmail(),
                 logo, cover, version);
-    }
-
-    /** Only real raster images: the type comes from the file content, never from the client. SVG is refused. */
-    private String sniff(byte[] data) {
-        if (data.length > 3 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xD8 && (data[2] & 0xFF) == 0xFF) {
-            return "image/jpeg";
-        }
-        if (data.length > 8 && Arrays.equals(Arrays.copyOf(data, 8),
-                new byte[] { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A })) {
-            return "image/png";
-        }
-        if (data.length > 12 && data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
-                && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P') {
-            return "image/webp";
-        }
-        throw new IllegalArgumentException("Only JPG, PNG or WebP images are accepted.");
     }
 
     private void requireKind(String kind) {
