@@ -15,6 +15,9 @@ export class CabinetThemeService {
   private readonly document = inject(DOCUMENT);
   private readonly platformId = inject(PLATFORM_ID);
   private appliedFor: number | null = null;
+  private cabinetColor: string | null = null;
+  /** Accent chosen in the interface studio for the signed-in role; wins over the cabinet colour. */
+  private accentOverride: string | null = null;
 
   start(): void {
     if (!isPlatformBrowser(this.platformId)) return;
@@ -22,17 +25,34 @@ export class CabinetThemeService {
       const cabinetId = user?.cabinetId ?? null;
       if (cabinetId === this.appliedFor) return;
       this.appliedFor = cabinetId;
-      if (cabinetId === null) return this.reset();
+      this.cabinetColor = null;
+      if (cabinetId === null) return this.refresh();
       this.http.get<CabinetBranding>(`/api/public/cabinets/${cabinetId}`).subscribe({
-        next: (branding) => this.apply(branding.primaryColor),
-        error: () => this.reset(),
+        next: (branding) => {
+          this.cabinetColor = branding.primaryColor;
+          this.refresh();
+        },
+        error: () => this.refresh(),
       });
     });
   }
 
   /** Applies a colour right away (used after the manager changes the cabinet colour). */
   use(hex: string): void {
-    this.apply(hex);
+    this.cabinetColor = hex;
+    this.refresh();
+  }
+
+  /** Sets or clears (null) the studio accent of the current workspace. */
+  setAccentOverride(hex: string | null): void {
+    this.accentOverride = hex;
+    this.refresh();
+  }
+
+  private refresh(): void {
+    const color = this.accentOverride ?? this.cabinetColor;
+    if (color) this.apply(color);
+    else this.reset();
   }
 
   private apply(hex: string): void {

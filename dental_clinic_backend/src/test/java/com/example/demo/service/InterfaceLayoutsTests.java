@@ -155,7 +155,8 @@ class InterfaceLayoutsTests {
     @Test
     void storedLayoutsAreRepairedAfterARegistryChange() {
         ScreenLayout stored = new ScreenLayout(
-                List.of(new BlockState("stats", false), new BlockState("retired-block", true), new BlockState("header", true)),
+                List.of(new BlockState("stats", false), new BlockState("retired-block", true), new BlockState("brief", true),
+                        new BlockState("header", false)),
                 Map.of("title", "Mon cabinet", "oldKey", "x", "eyebrow", "y".repeat(500)),
                 List.of(new ItemState("messages", true)),
                 null, "#FFFF00", true, 9L);
@@ -163,8 +164,9 @@ class InterfaceLayoutsTests {
         ScreenLayout repaired = InterfaceLayouts.repair(Screen.DOCTOR, stored);
 
         List<String> ids = repaired.blocks().stream().map(BlockState::id).toList();
-        assertEquals(List.of("stats", "header", "nav", "banner", "today", "updates"), ids);
+        assertEquals(List.of("stats", "brief", "header", "brand", "nav", "owner", "banner"), ids);
         assertFalse(repaired.blocks().get(0).visible());
+        assertTrue(repaired.blocks().get(2).visible(), "the page title is locked, so it is shown again");
         assertEquals(Map.of("title", "Mon cabinet"), repaired.texts());
         assertEquals("messages", repaired.nav().get(0).id());
         assertEquals(InterfaceRegistry.of(Screen.DOCTOR).nav().size(), repaired.nav().size());

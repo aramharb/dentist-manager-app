@@ -1,10 +1,12 @@
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { CommonModule, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, PLATFORM_ID, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { Subscription, merge } from 'rxjs';
 import { SessionLifecycleService } from '../core/auth/session-lifecycle.service';
 import { ThemeService } from '../core/theme/theme.service';
+import { WorkspaceInterfaceService } from '../core/interface/workspace-interface.service';
+import { StudioPreviewService } from '../core/interface/studio-preview.service';
 import { SessionService } from '../core/auth/session.service';
 import { AppLanguageService } from '../core/i18n/app-language.service';
 import { LanguageSwitcherComponent } from '../core/i18n/language-switcher.component';
@@ -25,7 +27,7 @@ import { TreatmentService } from './services/treatment.service';
 @Component({
   selector: 'app-doctor',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, RouterOutlet, NavItemComponent, ClinicIconComponent, LanguageSwitcherComponent],
+  imports: [CommonModule, NgTemplateOutlet, FormsModule, RouterLink, RouterOutlet, NavItemComponent, ClinicIconComponent, LanguageSwitcherComponent],
   templateUrl: './doctor.html',
   styleUrl: './doctor.css',
 })
@@ -43,6 +45,9 @@ export class Doctor implements OnInit, OnDestroy {
   private readonly materialService = inject(MaterialService);
   private readonly language = inject(AppLanguageService);
   private readonly router = inject(Router);
+  /** Layout chosen by the cabinet manager in the interface studio. */
+  readonly iface = inject(WorkspaceInterfaceService);
+  private readonly studioPreview = inject(StudioPreviewService);
   /** The dashboard page shows the same indicators itself, so the shell strip is hidden there. */
   showStats = !this.router.url.startsWith('/doctor/dashboard');
 
@@ -68,18 +73,25 @@ export class Doctor implements OnInit, OnDestroy {
   private clockTimer?: ReturnType<typeof setInterval>;
   private searchDataUserId?: number;
   navItems = [
-    { icon: 'home', label: 'Home', link: '/doctor/dashboard' },
-    { icon: 'users', label: 'Clients', link: '/doctor/clients' },
-    { icon: 'calendar', label: 'Rendez-vous', link: '/doctor/appointments' },
-    { icon: 'sparkles', label: 'Traitements', link: '/doctor/treatments' },
-    { icon: 'briefcase', label: 'Payments', link: '/doctor/payments' },
-    { icon: 'chart', label: 'Expenses', link: '/doctor/expenses' },
-    { icon: 'bell', label: 'Messages', link: '/doctor/messages' },
-    { icon: 'inventory', label: 'Materials', link: '/doctor/materials' },
+    { id: 'dashboard', icon: 'home', label: 'Home', link: '/doctor/dashboard' },
+    { id: 'clients', icon: 'users', label: 'Clients', link: '/doctor/clients' },
+    { id: 'appointments', icon: 'calendar', label: 'Rendez-vous', link: '/doctor/appointments' },
+    { id: 'treatments', icon: 'sparkles', label: 'Traitements', link: '/doctor/treatments' },
+    { id: 'payments', icon: 'briefcase', label: 'Payments', link: '/doctor/payments' },
+    { id: 'expenses', icon: 'chart', label: 'Expenses', link: '/doctor/expenses' },
+    { id: 'messages', icon: 'bell', label: 'Messages', link: '/doctor/messages' },
+    { id: 'materials', icon: 'inventory', label: 'Materials', link: '/doctor/materials' },
   ];
 
+  /** Menu entries in the order and visibility the manager chose. */
+  get visibleNav() {
+    return this.iface.nav(this.navItems);
+  }
+
   ngOnInit(): void {
+    this.iface.load('doctor');
     if (!isPlatformBrowser(this.platformId)) return;
+    if (this.studioPreview.active()) return this.useSampleData();
     this.updateClock();
     this.clockTimer = setInterval(() => this.updateClock(), 60_000);
     this.realtimeSubscriptions.add(this.language.language$.subscribe(() => {
@@ -122,16 +134,16 @@ export class Doctor implements OnInit, OnDestroy {
     return this.notifications.reduce((count, notification) => count + notification.count, 0);
   }
 
-  get stats(): { label: string; value: string; hint: string }[] {
+  get stats(): { id: string; label: string; value: string; hint: string }[] {
     const data = this.dashboard;
-    return [
-      { label: "Today's visits", value: String(data?.todayAppointments ?? 0), hint: 'Assigned appointments' },
-      { label: 'Next 7 days', value: String(data?.upcomingAppointments ?? 0), hint: 'Upcoming assigned visits' },
-      { label: 'Active treatments', value: String(data?.treatmentsInProgress ?? 0), hint: 'Your clinical workload' },
-      { label: 'Assigned clients', value: String(data?.totalPatients ?? 0), hint: 'Patients under your care' },
-      { label: 'Unread messages', value: String(this.unreadNotifications), hint: 'Personal inbox' },
-      { label: 'Pending expenses', value: this.money(this.financialInsight?.pendingExpenses ?? 0), hint: 'Clinic bills awaiting payment' },
-    ];
+    return this.iface.stats([
+      { id: 'today-visits', label: "Today's visits", value: String(data?.todayAppointments ?? 0), hint: 'Assigned appointments' },
+      { id: 'next-7-days', label: 'Next 7 days', value: String(data?.upcomingAppointments ?? 0), hint: 'Upcoming assigned visits' },
+      { id: 'active-treatments', label: 'Active treatments', value: String(data?.treatmentsInProgress ?? 0), hint: 'Your clinical workload' },
+      { id: 'assigned-clients', label: 'Assigned clients', value: String(data?.totalPatients ?? 0), hint: 'Patients under your care' },
+      { id: 'unread-messages', label: 'Unread messages', value: String(this.unreadNotifications), hint: 'Personal inbox' },
+      { id: 'pending-expenses', label: 'Pending expenses', value: this.money(this.financialInsight?.pendingExpenses ?? 0), hint: 'Clinic bills awaiting payment' },
+    ]);
   }
 
   get searchResults() {
@@ -239,6 +251,21 @@ export class Doctor implements OnInit, OnDestroy {
 
   actionLabel(action: StaffAction): string {
     return action.actionType.toLowerCase().replaceAll('_', ' ');
+  }
+
+  /** The studio's preview frame shows sample figures, never the cabinet's records. */
+  private useSampleData(): void {
+    this.showStats = true;
+    this.doctor = { fullName: 'Dr Exemple', role: 'Doctor', avatar: 'DE' };
+    this.dashboard = {
+      todayAppointments: 6,
+      upcomingAppointments: 23,
+      treatmentsInProgress: 11,
+      totalPatients: 84,
+    } as DashboardData;
+    this.financialInsight = { pendingExpenses: 1200 } as FinancialInsight;
+    this.notifications = [{ count: 2, title: 'Secrétariat', message: 'Message exemple', time: '', read: false }];
+    this.updateClock();
   }
 
   private loadHeaderData(): void {

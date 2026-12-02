@@ -416,3 +416,9 @@ form{ display:flex; flex-direction:column; gap:20px; }
   }
   .stage{ animation:none; }
 }
+
+/* Interface studio: optional lines between the blocks of the left column. */
+.iface-dividers .panel-left > * + *{
+  padding-top:18px;
+  border-top:1px solid rgba(18,40,63,.12);
+}

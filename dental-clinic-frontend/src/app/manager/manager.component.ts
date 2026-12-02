@@ -11,6 +11,8 @@ import { NotificationService } from '../core/notifications/notification.service'
 import { ModalComponent } from '../secretaire/shared/modal/modal.component';
 import { InvitationLinkComponent } from '../shared/invitation-link/invitation-link.component';
 import { BrandingEditorComponent } from '../branding/branding-editor.component';
+import { ActivatedRoute } from '@angular/router';
+import { InterfaceOverviewComponent } from './studio/interface-overview.component';
 
 type DialogMode = 'create' | 'edit';
 
@@ -27,7 +29,7 @@ const ROLE_LABELS: Partial<Record<UserRole, string>> = { doctor: 'Doctor', secre
 @Component({
   selector: 'app-manager',
   standalone: true,
-  imports: [CommonModule, FormsModule, LanguageSwitcherComponent, ModalComponent, InvitationLinkComponent, BrandingEditorComponent],
+  imports: [CommonModule, FormsModule, LanguageSwitcherComponent, ModalComponent, InvitationLinkComponent, BrandingEditorComponent, InterfaceOverviewComponent],
   templateUrl: './manager.component.html',
   styleUrl: '../admin/admin.component.css',
 })
@@ -36,6 +38,7 @@ export class ManagerComponent implements OnInit {
   private readonly session = inject(SessionService);
   private readonly lifecycle = inject(SessionLifecycleService);
   private readonly notifications = inject(NotificationService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly currentUser = this.session.currentUser;
   readonly roles = [
@@ -47,7 +50,7 @@ export class ManagerComponent implements OnInit {
   readonly accounts = signal<AdminUser[]>([]);
   readonly loading = signal(true);
   readonly saving = signal(false);
-  readonly view = signal<'team' | 'identity' | 'journal'>('team');
+  readonly view = signal<'team' | 'identity' | 'interface' | 'journal'>('team');
   readonly accessLog = signal<AccessLogEntry[]>([]);
   readonly logLoading = signal(false);
   readonly filter = signal('');
@@ -79,6 +82,8 @@ export class ManagerComponent implements OnInit {
   invitation: Invitation | null = null;
 
   ngOnInit(): void {
+    // The studio's back button returns to its tab (/manager?tab=interface).
+    if (this.route.snapshot.queryParamMap.get('tab') === 'interface') this.view.set('interface');
     this.load();
   }
 

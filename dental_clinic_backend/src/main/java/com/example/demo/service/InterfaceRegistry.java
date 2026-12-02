@@ -66,8 +66,9 @@ public final class InterfaceRegistry {
                     new Block("brand", "left", false, false, true),
                     new Block("photo", "left", false, false, true),
                     new Block("welcome", "left", false, false, true),
-                    new Block("form", "right", true, false, true),
-                    new Block("patient", "right", false, false, true)),
+                    // The client-space link sits under the sign-in form: it can be hidden, not moved.
+                    new Block("form", "right", true, true, true),
+                    new Block("patient", "right", false, true, true)),
             List.of(
                     new Text("brandName", 80, false),
                     new Text("photoAlt", 160, false),
@@ -79,20 +80,25 @@ public final class InterfaceRegistry {
                     new Text("patientLink", 120, false)),
             List.of(), List.of(), true);
 
+    // Workspaces: the shell around every page. "fixed" blocks (brand, page title) are always shown;
+    // the sidebar cards and the menu are ordered together; the banner and the indicators sit above
+    // the page content.
     private static final ScreenDef DOCTOR = new ScreenDef("doctor",
             List.of(
-                    new Block("nav", "side", false, true, true),
-                    new Block("header", "main", false, false, true),
+                    new Block("brand", "fixed", true, true, true),
+                    new Block("header", "fixed", true, true, true),
+                    new Block("brief", "side", false, false, true),
+                    new Block("nav", "side", false, false, true),
+                    new Block("owner", "side", false, false, true),
                     new Block("banner", "main", false, false, false),
-                    new Block("stats", "main", false, false, true),
-                    new Block("today", "main", false, false, true),
-                    new Block("updates", "main", false, false, true)),
+                    new Block("stats", "main", false, false, true)),
             List.of(
-                    new Text("eyebrow", 40, false),
+                    new Text("brandName", 60, false),
+                    new Text("brandTagline", 60, false),
                     new Text("title", 80, false),
-                    new Text("banner", 300, true),
-                    new Text("todayTitle", 60, false),
-                    new Text("updatesTitle", 60, false)),
+                    new Text("briefEyebrow", 40, false),
+                    new Text("ownerEyebrow", 40, false),
+                    new Text("banner", 300, true)),
             List.of("dashboard", "clients", "appointments", "treatments", "payments", "expenses", "messages", "materials"),
             List.of("today-visits", "next-7-days", "active-treatments", "assigned-clients", "unread-messages",
                     "pending-expenses"),
@@ -100,26 +106,22 @@ public final class InterfaceRegistry {
 
     private static final ScreenDef SECRETAIRE = new ScreenDef("secretaire",
             List.of(
-                    new Block("nav", "side", false, true, true),
-                    new Block("header", "main", false, false, true),
-                    new Block("banner", "main", false, false, false),
-                    new Block("stats", "main", false, false, true),
-                    new Block("flow", "main", false, false, true),
-                    new Block("quick", "main", false, false, true),
-                    new Block("stock", "main", false, false, true),
-                    new Block("activity", "main", false, false, true)),
+                    new Block("brand", "fixed", true, true, true),
+                    new Block("header", "fixed", true, true, true),
+                    new Block("brief", "side", false, false, true),
+                    new Block("nav", "side", false, false, true),
+                    new Block("workspace", "side", false, false, true),
+                    new Block("banner", "main", false, false, false)),
             List.of(
-                    new Text("eyebrow", 40, false),
+                    new Text("brandName", 60, false),
+                    new Text("brandTagline", 60, false),
                     new Text("title", 80, false),
-                    new Text("subtitle", 240, true),
-                    new Text("banner", 300, true),
-                    new Text("flowTitle", 60, false),
-                    new Text("quickTitle", 60, false),
-                    new Text("stockTitle", 60, false),
-                    new Text("activityTitle", 60, false)),
+                    new Text("briefEyebrow", 40, false),
+                    new Text("workspaceEyebrow", 40, false),
+                    new Text("banner", 300, true)),
             List.of("home", "clients", "appointments", "online-requests", "payments", "expenses", "messages",
                     "materials", "dashboard"),
-            List.of("today-clients", "week-appointments", "checked-in", "stock-alerts"),
+            List.of(),
             false);
 
     public static ScreenDef of(Screen screen) {

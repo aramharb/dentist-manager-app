@@ -1,4 +1,4 @@
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { CommonModule, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -15,10 +15,12 @@ import { ClinicIconComponent } from './shared/clinic-icon/clinic-icon.component'
 import { NavItemComponent } from './shared/nav-item/nav-item.component';
 import { AppointmentService } from './services/appointment.service';
 
+import { WorkspaceInterfaceService } from '../core/interface/workspace-interface.service';
+import { StudioPreviewService } from '../core/interface/studio-preview.service';
 @Component({
   selector: 'app-secretaire',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, RouterOutlet, NavItemComponent, ClinicIconComponent, LanguageSwitcherComponent],
+  imports: [CommonModule, NgTemplateOutlet, FormsModule, RouterLink, RouterOutlet, NavItemComponent, ClinicIconComponent, LanguageSwitcherComponent],
   templateUrl: './secretaire.html',
   styleUrl: './secretaire.css',
 })
@@ -31,6 +33,9 @@ export class Secretaire implements OnInit, OnDestroy {
   private readonly appointmentService = inject(AppointmentService);
   private readonly language = inject(AppLanguageService);
   private readonly http = inject(HttpClient);
+  /** Layout chosen by the cabinet manager in the interface studio. */
+  readonly iface = inject(WorkspaceInterfaceService);
+  private readonly studioPreview = inject(StudioPreviewService);
   private requestsTimer?: ReturnType<typeof setInterval>;
   /** Appointment requests from the client space waiting for this secretary. */
   pendingOnlineRequests = 0;
@@ -47,19 +52,26 @@ export class Secretaire implements OnInit, OnDestroy {
   private readonly messageSubscriptions = new Subscription();
   private clockTimer?: ReturnType<typeof setInterval>;
   navItems = [
-    { icon: 'home', label: 'Accueil', link: '/secretaire/home' },
-    { icon: 'users', label: 'Clients', link: '/secretaire/clients' },
-    { icon: 'calendar', label: 'Rendez-vous', link: '/secretaire/appointments' },
-    { icon: 'users', label: 'Demandes en ligne', link: '/secretaire/online-requests' },
-    { icon: 'briefcase', label: 'Payments', link: '/secretaire/payments' },
-    { icon: 'chart', label: 'Expenses', link: '/secretaire/expenses' },
-    { icon: 'bell', label: 'Messages', link: '/secretaire/messages' },
-    { icon: 'inventory', label: 'Materials', link: '/secretaire/materials' },
-    { icon: 'chart', label: 'Insights', link: '/secretaire/dashboard' },
+    { id: 'home', icon: 'home', label: 'Accueil', link: '/secretaire/home' },
+    { id: 'clients', icon: 'users', label: 'Clients', link: '/secretaire/clients' },
+    { id: 'appointments', icon: 'calendar', label: 'Rendez-vous', link: '/secretaire/appointments' },
+    { id: 'online-requests', icon: 'users', label: 'Demandes en ligne', link: '/secretaire/online-requests' },
+    { id: 'payments', icon: 'briefcase', label: 'Payments', link: '/secretaire/payments' },
+    { id: 'expenses', icon: 'chart', label: 'Expenses', link: '/secretaire/expenses' },
+    { id: 'messages', icon: 'bell', label: 'Messages', link: '/secretaire/messages' },
+    { id: 'materials', icon: 'inventory', label: 'Materials', link: '/secretaire/materials' },
+    { id: 'dashboard', icon: 'chart', label: 'Insights', link: '/secretaire/dashboard' },
   ];
 
+  /** Menu entries in the order and visibility the manager chose. */
+  get visibleNav() {
+    return this.iface.nav(this.navItems);
+  }
+
   ngOnInit(): void {
+    this.iface.load('secretaire');
     if (!isPlatformBrowser(this.platformId)) return;
+    if (this.studioPreview.active()) return this.useSampleData();
     this.updateClock();
     this.clockTimer = setInterval(() => this.updateClock(), 60_000);
     this.loadPendingOnlineRequests();
@@ -89,6 +101,14 @@ export class Secretaire implements OnInit, OnDestroy {
     if (this.requestsTimer) clearInterval(this.requestsTimer);
     this.notificationRequest?.unsubscribe();
     this.messageSubscriptions.unsubscribe();
+  }
+
+  /** The studio's preview frame shows sample figures, never the cabinet's records. */
+  private useSampleData(): void {
+    this.secretary = { id: 0, fullName: 'Secrétaire exemple', role: 'Medical secretary', avatar: 'SE' };
+    this.pendingOnlineRequests = 2;
+    this.notifications = [{ count: 3, title: 'Dr Exemple', message: 'Message exemple', time: '', read: false }];
+    this.updateClock();
   }
 
   private loadPendingOnlineRequests(): void {

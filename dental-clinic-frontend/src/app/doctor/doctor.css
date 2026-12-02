@@ -19,7 +19,8 @@
 
 .doctor-stat-strip {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  /* One column per indicator the manager left visible (6 by default). */
+  grid-template-columns: repeat(var(--stat-columns, 6), minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 16px;
 }
