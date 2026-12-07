@@ -76,7 +76,7 @@ Same pages as the secretary (except Online requests and Insights, which is the d
 ## 6. Admin and manager
 
 ### Admin ("Cabinets & staff")
-- **Cabinets tab:** **+ New cabinet** (created together with its manager). For each cabinet: **Members**, **Edit**, **Identity**, set or replace the manager, disable, or delete (only when empty).
+- **Cabinets tab:** statistics at the top (totals, patients and appointments per cabinet, items needing attention), then one card per cabinet. **+ New cabinet** creates a cabinet together with its manager. A card has **Edit** and **Disable/Enable**; clicking the card also opens the edit panel. The panel holds the cabinet details, set or replace the manager, the team with **Reset password** and **Unlock**, **Manage accounts**, **Edit identity**, and delete (only when empty).
 - **Accounts tab:** search by name, username, role or cabinet; **+ New account**, **Edit**, **Unlock**, send an invitation link, activate or deactivate.
 
 ### Manager ("Team accounts")
