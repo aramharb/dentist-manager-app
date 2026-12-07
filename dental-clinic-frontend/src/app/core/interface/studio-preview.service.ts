@@ -12,6 +12,10 @@ export interface StudioPreviewState {
   /** Address of the chosen login photo (a blob: URL of the studio window), null for the default picture. */
   photoUrl: string | null;
   selected: string | null;
+  /** Blocks that can be dragged to another place. */
+  movable: string[];
+  /** Longest allowed length of each text of the screen. */
+  limits: Record<string, number>;
 }
 
 export interface StudioPreviewReady {
@@ -23,7 +27,36 @@ export interface StudioPreviewSelect {
   block: string;
 }
 
-export type StudioPreviewMessage = StudioPreviewState | StudioPreviewReady | StudioPreviewSelect;
+/** A text rewritten directly in the preview. */
+export interface StudioPreviewText {
+  type: 'studio:text';
+  screen: InterfaceScreen;
+  key: string;
+  value: string;
+}
+
+/** Something dragged onto the place of another in the preview. */
+export interface StudioPreviewMove {
+  type: 'studio:move';
+  screen: InterfaceScreen;
+  list: 'blocks' | 'nav' | 'stats';
+  id: string;
+  targetId: string;
+}
+
+/** Undo or redo asked from inside the preview. */
+export interface StudioPreviewHistory {
+  type: 'studio:history';
+  redo: boolean;
+}
+
+export type StudioPreviewMessage =
+  | StudioPreviewState
+  | StudioPreviewReady
+  | StudioPreviewSelect
+  | StudioPreviewText
+  | StudioPreviewMove
+  | StudioPreviewHistory;
 
 /** True when this window is a studio preview frame; such a window keeps no live session of its own. */
 export function isStudioPreviewWindow(): boolean {

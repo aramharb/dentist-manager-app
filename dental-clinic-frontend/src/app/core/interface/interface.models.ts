@@ -138,14 +138,14 @@ export const INTERFACE_SCREENS: InterfaceScreen[] = ['login', 'doctor', 'secreta
 /** The app's own wording for each editable text. A layout only stores the texts the manager changed. */
 export const DEFAULT_TEXTS: Record<InterfaceScreen, Record<string, string>> = {
   login: {
-    brandName: 'Sereno Dental Suite',
-    photoAlt: 'Dental clinic',
-    welcomeTitle: 'Dental clinic staff',
-    welcomeText: 'Proprietaire du cabinet dentaire et responsable du suivi clinique.',
-    formTitle: 'Dentist Management System',
-    formSubtitle: 'Secure access for authorized dental staff.',
-    footnote: 'Access restricted to verified clinic personnel.',
-    patientLink: "Vous êtes patient ? Accédez à l'espace client",
+    brandName: 'Clinic Workspace',
+    photoAlt: 'Clinic photo',
+    welcomeTitle: 'Your clinic, together.',
+    welcomeText: 'Manage appointments, patient records, and day-to-day clinic work in one place.',
+    formTitle: 'Sign in to your clinic',
+    formSubtitle: 'Use the username and password provided by your clinic.',
+    footnote: 'For clinic staff and administrators.',
+    patientLink: 'Open the patient portal',
   },
   doctor: {
     brandName: 'DentaCare Pro',

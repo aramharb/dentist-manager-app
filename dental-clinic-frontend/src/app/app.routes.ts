@@ -5,11 +5,13 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'login' },
   {
     path: 'login',
+    title: 'Sign in | Clinic Workspace',
     loadComponent: () => import('./login/login.component').then((m) => m.LoginComponent),
   },
   {
     // Login page of one cabinet, as its manager arranged it in the interface studio.
     path: 'login/:code',
+    title: 'Sign in | Clinic Workspace',
     loadComponent: () => import('./login/login.component').then((m) => m.LoginComponent),
   },
   {

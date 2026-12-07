@@ -28,7 +28,7 @@ import {
   defaultLayout,
   layoutText,
 } from '../../core/interface/interface.models';
-import { STUDIO_PREVIEW_PATH, StudioPreviewMessage, StudioPreviewState } from '../../core/interface/studio-preview.service';
+import { STUDIO_PREVIEW_PATH, StudioPreviewMessage, StudioPreviewMove, StudioPreviewState } from '../../core/interface/studio-preview.service';
 import { SessionService } from '../../core/auth/session.service';
 import { StudioApiService } from './studio-api.service';
 import {
@@ -43,6 +43,7 @@ import {
   STAT_LABELS,
   TEXT_LABELS,
   areaBlocks,
+  areaOf,
   changedScreens,
   moveBlock,
   moveItem,
@@ -287,6 +288,8 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
         layout,
         photoUrl: layout.photoId != null ? (photoUrls[layout.photoId] ?? null) : null,
         selected,
+        movable: this.areas().flatMap((area) => area.blocks.filter((block) => block.movable).map((block) => block.id)),
+        limits: Object.fromEntries((this.registry()[this.screen()]?.texts ?? []).map((text) => [text.key, text.maxLength])),
       };
       this.frame()?.nativeElement.contentWindow?.postMessage(state, window.location.origin);
     });
@@ -378,9 +381,9 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
     this.edit((layout) => moveBlock(screen, layout, id, toIndex));
   }
 
-  setText(key: string, value: string): void {
-    const fallback = DEFAULT_TEXTS[this.screen()][key] ?? '';
-    this.edit((layout) => setText(layout, key, value, fallback), `text:${this.screen()}:${key}`);
+  setText(key: string, value: string, screen = this.screen()): void {
+    const fallback = DEFAULT_TEXTS[screen][key] ?? '';
+    this.edit((layout) => setText(layout, key, value, fallback), `text:${screen}:${key}`, screen);
   }
 
   resetText(key: string): void {
@@ -521,16 +524,33 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
     if (event.origin !== window.location.origin || !frameWindow || event.source !== frameWindow) return;
     if (event.data?.type === 'studio:ready') this.frameReady.set(true);
     else if (event.data?.type === 'studio:select') this.selected.set(event.data.block);
+    // A text still being typed when another screen is picked belongs to the screen it was typed on.
+    else if (event.data?.type === 'studio:text') this.setText(event.data.key, event.data.value, event.data.screen);
+    else if (event.data?.type === 'studio:move') this.moveFromPreview(event.data);
+    else if (event.data?.type === 'studio:history') event.data.redo ? this.redo() : this.undo();
   };
+
+  /** Puts what was dragged in the preview where the thing it was dropped on is. */
+  private moveFromPreview({ screen, list, id, targetId }: StudioPreviewMove): void {
+    const layout = this.layout();
+    if (!layout || screen !== this.screen()) return;
+    if (list === 'blocks') {
+      const siblings = areaBlocks(screen, layout, areaOf(screen, targetId));
+      this.moveBlockTo(id, siblings.findIndex((block) => block.id === targetId));
+      this.selected.set(id);
+    } else {
+      this.moveItemTo(list, id, layout[list].findIndex((item) => item.id === targetId));
+      this.selected.set(list);
+    }
+  }
 
   /**
    * Applies a change to the current screen of the draft. Changes sharing a merge key (typing in one
    * field) are undone together.
    */
-  private edit(change: (layout: ScreenLayout) => ScreenLayout, mergeKey = ''): void {
+  private edit(change: (layout: ScreenLayout) => ScreenLayout, mergeKey = '', screen = this.screen()): void {
     const current = this.draft();
     if (!current || this.status() === 'conflict' || this.status() === 'loading') return;
-    const screen = this.screen();
     const updated = change(current[screen]);
     if (updated === current[screen]) return;
     const now = Date.now();

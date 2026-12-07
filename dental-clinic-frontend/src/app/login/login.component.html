@@ -1,81 +1,112 @@
-<div class="stage" [class.iface-dividers]="layout().dividers">
-  <div class="login-language"><app-language-switcher /></div>
-  <div class="floaters" aria-hidden="true">
-    <svg class="f1" viewBox="0 0 24 24" fill="none" stroke="#2c6fbb" stroke-width="1.4"><path d="M12 3c-3 0-5 2.2-5 5.4 0 3.6 1.4 6.1 1.9 8.8.3 1.6 2 1.7 2.4.2.4-1.5.6-2.9 1.7-2.9s1.3 1.4 1.7 2.9c.4 1.5 2.1 1.4 2.4-.2.5-2.7 1.9-5.2 1.9-8.8C17 5.2 15 3 12 3z"/></svg>
-    <svg class="f2" viewBox="0 0 24 24" fill="none" stroke="#7fd3e8" stroke-width="1.6"><path d="M12 2v20M2 12h20" stroke-linecap="round"/></svg>
-    <svg class="f3" viewBox="0 0 24 24" fill="#7fd3e8"><circle cx="12" cy="12" r="10" opacity=".5"/></svg>
-    <svg class="f4" viewBox="0 0 24 24" fill="none" stroke="#2c6fbb" stroke-width="1.4"><path d="M12 3c-3 0-5 2.2-5 5.4 0 3.6 1.4 6.1 1.9 8.8.3 1.6 2 1.7 2.4.2.4-1.5.6-2.9 1.7-2.9s1.3 1.4 1.7 2.9c.4 1.5 2.1 1.4 2.4-.2.5-2.7 1.9-5.2 1.9-8.8C17 5.2 15 3 12 3z"/></svg>
-    <svg class="f5" viewBox="0 0 24 24" fill="none" stroke="#66798d" stroke-width="1.4"><path d="M12 2v20M2 12h20" stroke-linecap="round"/></svg>
-    <svg class="f6" viewBox="0 0 24 24" fill="#2c6fbb" opacity=".5"><circle cx="12" cy="12" r="9"/></svg>
-    <svg class="f7" viewBox="0 0 24 24" fill="#7fd3e8"><circle cx="12" cy="12" r="10"/></svg>
-    <svg class="f8" viewBox="0 0 24 24" fill="none" stroke="#7fd3e8" stroke-width="1.4"><path d="M12 3c-3 0-5 2.2-5 5.4 0 3.6 1.4 6.1 1.9 8.8.3 1.6 2 1.7 2.4.2.4-1.5.6-2.9 1.7-2.9s1.3 1.4 1.7 2.9c.4 1.5 2.1 1.4 2.4-.2.5-2.7 1.9-5.2 1.9-8.8C17 5.2 15 3 12 3z"/></svg>
-  </div>
+﻿<main class="stage" [class.iface-dividers]="layout().dividers">
+  <section class="panel-left" #intro (pointermove)="moveGlow($event, intro)">
+    <div class="rings" aria-hidden="true"></div>
 
-  <section class="panel-left">
-    <ng-container *ngFor="let block of leftBlocks()">
-      <div class="brandmark" data-studio-block="brand" *ngIf="block === 'brand'">
-        <span class="dot"></span><span [attr.data-no-translate]="noTranslate('brandName')">{{ text('brandName') }}</span>
-      </div>
+    @for (block of leftBlocks(); track block) {
+      @switch (block) {
+        @case ('brand') {
+          <div class="brandmark" data-studio-block="brand">
+            <span class="brand-icon" aria-hidden="true"></span>
+            <span data-studio-text="brandName" [attr.data-no-translate]="noTranslate('brandName')">{{ text('brandName') }}</span>
+          </div>
+        }
+        @case ('welcome') {
+          <div class="left-copy" data-studio-block="welcome">
+            <h2 data-studio-text="welcomeTitle" [attr.data-no-translate]="noTranslate('welcomeTitle')">{{ text('welcomeTitle') }}</h2>
+            <p data-studio-text="welcomeText" [attr.data-no-translate]="noTranslate('welcomeText')">{{ text('welcomeText') }}</p>
 
-      <div class="illustration-wrap" data-studio-block="photo" *ngIf="block === 'photo'">
-        <div class="glass-halo"></div>
-        <img class="owner-portrait" [src]="photoUrl()" [alt]="text('photoAlt')" />
-        <svg class="sparkle sp1" width="16" viewBox="0 0 24 24" fill="#7fd3e8"><path d="M12 0l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/></svg>
-        <svg class="sparkle sp2" width="14" viewBox="0 0 24 24" fill="#2c6fbb"><path d="M12 0l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/></svg>
-        <svg class="sparkle sp3" width="10" viewBox="0 0 24 24" fill="#7fd3e8"><path d="M12 0l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/></svg>
-      </div>
-
-      <div class="left-copy" data-studio-block="welcome" *ngIf="block === 'welcome'">
-        <h2 [attr.data-no-translate]="noTranslate('welcomeTitle')">{{ text('welcomeTitle') }}</h2>
-        <p [attr.data-no-translate]="noTranslate('welcomeText')">{{ text('welcomeText') }}</p>
-      </div>
-    </ng-container>
+            <div class="workspace-features">
+              <div class="feature-options" role="group" aria-label="Explore the workspace">
+                @for (feature of features; track feature.name) {
+                  <button type="button" [attr.aria-pressed]="selectedFeature() === feature"
+                    (click)="selectedFeature.set(feature)">{{ feature.name }}</button>
+                }
+              </div>
+              <div class="feature-description" aria-live="polite">
+                @for (feature of [selectedFeature()]; track feature.name) {
+                  <p>{{ feature.description }}</p>
+                }
+              </div>
+            </div>
+          </div>
+        }
+        @case ('photo') {
+          @if (photoUrl(); as photo) {
+            <div class="clinic-photo" data-studio-block="photo">
+              <img [src]="photo" [alt]="text('photoAlt')" />
+            </div>
+          }
+        }
+      }
+    }
   </section>
 
-  <section class="panel-right">
-    <div class="card" data-studio-block="form" [class.shake]="shakeCard">
-      <div class="card-header stagger">
-        <div class="icon-badge">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3c-3 0-5 2.2-5 5.4 0 3.6 1.4 6.1 1.9 8.8.3 1.6 2 1.7 2.4.2.4-1.5.6-2.9 1.7-2.9s1.3 1.4 1.7 2.9c.4 1.5 2.1 1.4 2.4-.2.5-2.7 1.9-5.2 1.9-8.8C17 5.2 15 3 12 3z"/>
-          </svg>
-        </div>
-        <h1 [attr.data-no-translate]="noTranslate('formTitle')">{{ text('formTitle') }}</h1>
-        <p [attr.data-no-translate]="noTranslate('formSubtitle')">{{ text('formSubtitle') }}</p>
-      </div>
+  <section class="panel-right" aria-labelledby="login-title">
+    <div class="login-language"><app-language-switcher /></div>
+    <div class="card" data-studio-block="form" [class.shake]="shakeCard"
+      (animationend)="$event.target === $event.currentTarget && (shakeCard = false)">
+      <header class="card-header">
+        <h1 id="login-title" data-studio-text="formTitle" [attr.data-no-translate]="noTranslate('formTitle')">{{ text('formTitle') }}</h1>
+        <p data-studio-text="formSubtitle" [attr.data-no-translate]="noTranslate('formSubtitle')">{{ text('formSubtitle') }}</p>
+      </header>
 
-      <form novalidate class="stagger" (ngSubmit)="login()">
+      <form novalidate (ngSubmit)="login(usernameInput, passwordInput)" [attr.aria-busy]="isLoading">
         <div class="field">
           <label for="username">Username</label>
-          <div class="input-wrap" [class.focused]="usernameFocused" [class.error]="!!usernameError">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
-            </svg>
-            <input id="username" name="username" type="text" placeholder="Enter your staff ID" autocomplete="username" required [(ngModel)]="username" (focus)="usernameFocused = true" (blur)="usernameFocused = false" />
+          <div class="input-wrap" [class.error]="usernameError">
+            <input #usernameInput id="username" name="username" type="text" placeholder="Enter your staff ID"
+              autocomplete="username" autocapitalize="none" spellcheck="false" required
+              [(ngModel)]="username" (ngModelChange)="usernameError = ''; loginError = ''"
+              [attr.aria-invalid]="usernameError ? 'true' : null"
+              [attr.aria-describedby]="usernameError ? 'username-error' : null" />
           </div>
-          <div class="error-msg" [class.show]="!!usernameError">{{ usernameError }}</div>
+          @if (usernameError) {
+            <p id="username-error" class="error-msg" role="alert">{{ usernameError }}</p>
+          }
         </div>
 
         <div class="field">
           <label for="password">Password</label>
-          <div class="input-wrap" [class.focused]="passwordFocused" [class.error]="!!passwordError || !!loginError">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>
-            </svg>
-            <input id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required [(ngModel)]="password" (focus)="passwordFocused = true" (blur)="passwordFocused = false" />
+          <div class="input-wrap" [class.error]="passwordError">
+            <input #passwordInput id="password" name="password" [type]="passwordVisible ? 'text' : 'password'"
+              placeholder="Enter your password" autocomplete="current-password" required
+              [(ngModel)]="password" (ngModelChange)="passwordError = ''; loginError = ''"
+              (keydown)="updateCapsLock($event)" (keyup)="updateCapsLock($event)" (blur)="capsLock = false"
+              [attr.aria-invalid]="passwordError ? 'true' : null"
+              [attr.aria-describedby]="passwordError ? 'password-error' : capsLock ? 'caps-lock-hint' : null" />
+            <button type="button" class="password-toggle" aria-controls="password"
+              (click)="passwordVisible = !passwordVisible">{{ passwordVisible ? 'Hide password' : 'Show password' }}</button>
           </div>
-          <div class="error-msg" [class.show]="!!passwordError || !!loginError">{{ passwordError || loginError }}</div>
+          @if (passwordError) {
+            <p id="password-error" class="error-msg" role="alert">{{ passwordError }}</p>
+          } @else if (capsLock) {
+            <p id="caps-lock-hint" class="caps-hint" role="status">Caps Lock is on.</p>
+          }
         </div>
 
-        <button type="submit" class="btn-signin" [class.loading]="isLoading" [class.success]="isSuccess" [disabled]="isLoading">
-          <span class="btn-label"><span>{{ isSuccess ? 'Signed In' : 'Sign In' }}</span></span>
-          <span class="spinner" aria-hidden="true"></span>
-          <svg class="check-mark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-        </button>
+        @if (loginError) {
+          <p class="login-error" role="alert">{{ loginError }}</p>
+        }
 
-        <p class="form-footnote" [attr.data-no-translate]="noTranslate('footnote')">{{ text('footnote') }}</p>
-        <p class="form-footnote" data-studio-block="patient" *ngIf="showsPatientLink()"><a routerLink="/client" [attr.data-no-translate]="noTranslate('patientLink')">{{ text('patientLink') }}</a></p>
+        <button type="submit" class="btn-signin" [class.success]="isSuccess" [disabled]="isLoading || isSuccess">
+          @if (isLoading) { <span class="spinner" aria-hidden="true"></span> }
+          <span aria-live="polite">{{ isSuccess ? 'Signed In' : isLoading ? 'Signing in…' : 'Sign In' }}</span>
+          @if (!isLoading) { <span class="signin-symbol" aria-hidden="true">{{ isSuccess ? '✓' : '→' }}</span> }
+        </button>
       </form>
+
+      <details class="sign-in-help">
+        <summary>Need help signing in?</summary>
+        <p>Contact your clinic administrator for a password reset link or help with your username.</p>
+      </details>
+      <p class="form-footnote" data-studio-text="footnote" [attr.data-no-translate]="noTranslate('footnote')">{{ text('footnote') }}</p>
+
+      @if (showsPatientLink()) {
+        <div class="patient-access" data-studio-block="patient">
+          <p>Visiting as a patient?</p>
+          <a routerLink="/client" data-studio-text="patientLink" [attr.data-no-translate]="noTranslate('patientLink')">{{ text('patientLink') }}</a>
+        </div>
+      }
     </div>
   </section>
-</div>
+</main>

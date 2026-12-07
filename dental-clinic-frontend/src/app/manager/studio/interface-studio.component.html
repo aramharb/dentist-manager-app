@@ -137,7 +137,7 @@
     <main class="canvas">
       <div class="canvas-head">
         <p><strong>Aperçu · {{ screenNames[screen()] }}</strong> · {{ frameSize().label }} · tel que le verront {{ audience() }}</p>
-        <p class="hint">Données d'exemple · cliquez un bloc pour le modifier</p>
+        <p class="hint">Données d'exemple · cliquez un texte pour le réécrire (Entrée valide, Échap annule) · glissez la poignée ⠿ pour déplacer</p>
       </div>
       <div class="stage" #stage>
         <div class="device" [attr.data-device]="device()" [style.width.px]="frameSize().width * scale()" [style.height.px]="frameSize().height * scale()">
@@ -191,9 +191,8 @@
           <div class="group">
             <h3>Photo</h3>
             <div class="tiles">
-              <button type="button" class="tile" [class.active]="layout()?.photoId == null" [attr.aria-pressed]="layout()?.photoId == null" (click)="setPhoto(null)" title="Photo d'origine">
-                <img src="wajih.jpg" alt="" />
-                <span>Origine</span>
+              <button type="button" class="tile" [class.active]="layout()?.photoId == null" [attr.aria-pressed]="layout()?.photoId == null" (click)="setPhoto(null)">
+                <span>Sans photo</span>
               </button>
               @for (id of photoIds(); track id) {
                 <button type="button" class="tile" [class.active]="layout()?.photoId === id" [attr.aria-pressed]="layout()?.photoId === id" (click)="setPhoto(id)" [title]="'Photo n° ' + id">

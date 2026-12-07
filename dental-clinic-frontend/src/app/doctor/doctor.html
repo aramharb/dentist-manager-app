@@ -6,8 +6,8 @@
       <a class="brand" routerLink="/doctor/dashboard" aria-label="Doctor home">
         <span class="logo">DW</span>
         <div>
-          <strong [attr.data-no-translate]="iface.isCustom('brandName') ? '' : null">{{ iface.text('brandName') }}</strong>
-          <small [attr.data-no-translate]="iface.isCustom('brandTagline') ? '' : null">{{ iface.text('brandTagline') }}</small>
+          <strong data-studio-text="brandName" [attr.data-no-translate]="iface.isCustom('brandName') ? '' : null">{{ iface.text('brandName') }}</strong>
+          <small data-studio-text="brandTagline" [attr.data-no-translate]="iface.isCustom('brandTagline') ? '' : null">{{ iface.text('brandTagline') }}</small>
         </div>
       </a>
       <button class="icon-button sidebar-close" type="button" (click)="closeSidebar()" aria-label="Close navigation">
@@ -17,20 +17,20 @@
 
     <ng-container *ngFor="let block of iface.blocks('side')">
       <div class="sidebar-card accent" data-studio-block="brief" *ngIf="block === 'brief'">
-        <p class="eyebrow" [attr.data-no-translate]="iface.isCustom('briefEyebrow') ? '' : null">{{ iface.text('briefEyebrow') }}</p>
+        <p class="eyebrow" data-studio-text="briefEyebrow" [attr.data-no-translate]="iface.isCustom('briefEyebrow') ? '' : null">{{ iface.text('briefEyebrow') }}</p>
         <strong>{{ dashboard?.todayAppointments ?? 0 }} visits scheduled</strong>
         <span>{{ dashboard?.totalPatients ?? 0 }} clients assigned to you</span>
       </div>
 
       <ng-container *ngIf="block === 'nav'">
         <nav class="sidebar-nav" data-studio-block="nav">
-          <app-secretary-nav-item *ngFor="let item of visibleNav" [icon]="item.icon" [label]="item.label" [link]="item.link" (navigate)="navigate($event)" />
+          <app-secretary-nav-item [attr.data-studio-item]="'nav:' + item.id" *ngFor="let item of visibleNav" [icon]="item.icon" [label]="item.label" [link]="item.link" (navigate)="navigate($event)" />
         </nav>
         <ng-container *ngTemplateOutlet="sidebarTools"></ng-container>
       </ng-container>
 
       <div class="sidebar-card support" data-studio-block="owner" *ngIf="block === 'owner'">
-        <p class="eyebrow" [attr.data-no-translate]="iface.isCustom('ownerEyebrow') ? '' : null">{{ iface.text('ownerEyebrow') }}</p>
+        <p class="eyebrow" data-studio-text="ownerEyebrow" [attr.data-no-translate]="iface.isCustom('ownerEyebrow') ? '' : null">{{ iface.text('ownerEyebrow') }}</p>
         <strong>{{ doctor.fullName }}</strong>
         <span>{{ doctor.role }}</span>
         <button class="ghost-button full-width" type="button" routerLink="/doctor/appointments">Open planning</button>
@@ -55,7 +55,7 @@
       </button>
 
       <div class="hero-copy" data-studio-block="header">
-        <h1 [attr.data-no-translate]="iface.isCustom('title') ? '' : null">{{ iface.text('title') }}</h1>
+        <h1 data-studio-text="title" [attr.data-no-translate]="iface.isCustom('title') ? '' : null">{{ iface.text('title') }}</h1>
       </div>
 
       <div class="search-shell">
@@ -89,9 +89,9 @@
 
     <main class="content">
       <ng-container *ngFor="let block of iface.blocks('main')">
-        <p class="workspace-banner" role="note" data-studio-block="banner" *ngIf="block === 'banner' && (iface.text('banner') || iface.previewing())" data-no-translate>{{ iface.text('banner') || 'Votre annonce apparaîtra ici.' }}</p>
+        <p class="workspace-banner" role="note" data-studio-block="banner" data-studio-text="banner" *ngIf="block === 'banner' && (iface.text('banner') || iface.previewing())" data-no-translate>{{ iface.text('banner') || 'Votre annonce apparaîtra ici.' }}</p>
         <section class="doctor-stat-strip" data-studio-block="stats" aria-label="Live doctor indicators" *ngIf="block === 'stats' && showStats && stats.length" [style.--stat-columns]="stats.length">
-          <article class="summary-card" *ngFor="let stat of stats">
+          <article class="summary-card" *ngFor="let stat of stats" [attr.data-studio-item]="'stats:' + stat.id">
             <span>{{ stat.label }}</span>
             <strong>{{ stat.value }}</strong>
             <small>{{ stat.hint }}</small>
@@ -146,7 +146,7 @@
   </aside>
 
   <nav class="mobile-bottom-nav" aria-label="Main navigation" data-studio-block="nav">
-    <app-secretary-nav-item *ngFor="let item of visibleNav.slice(0, 4)" [icon]="item.icon" [label]="item.label" [link]="item.link" (navigate)="navigate($event)" />
+    <app-secretary-nav-item [attr.data-studio-item]="'nav:' + item.id" *ngFor="let item of visibleNav.slice(0, 4)" [icon]="item.icon" [label]="item.label" [link]="item.link" (navigate)="navigate($event)" />
     <button type="button" class="menu-nav-item" (click)="mobileMenuOpen = true" aria-label="Open menu">
       <app-clinic-icon name="menu"></app-clinic-icon>
       <span>Menu</span>
