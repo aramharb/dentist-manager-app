@@ -65,14 +65,14 @@ const ROLE_LABELS: Record<string, string> = {
     `
       .invite-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); }
       .invite-card { width: min(100%, 440px); padding: 32px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface-solid); box-shadow: var(--shadow); }
-      .eyebrow { margin: 0 0 8px; color: var(--primary); font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+      .eyebrow { margin: 0 0 8px; color: var(--primary); font-size: 14px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
       h1 { margin: 0 0 8px; font-size: 24px; }
       p { color: var(--muted); line-height: 1.5; }
       form { display: grid; gap: 14px; margin-top: 16px; }
-      label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+      label { display: grid; gap: 6px; font-weight: 600; font-size: 16px; }
       input { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font: inherit; }
       .mono { font-family: ui-monospace, monospace; }
-      .error { margin: 0; color: var(--danger); font-size: 14px; }
+      .error { margin: 0; color: var(--danger); font-size: 16px; }
       .primary { display: inline-block; padding: 12px 20px; border: 0; border-radius: 14px; color: white; font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; background: linear-gradient(135deg, var(--primary), var(--cyan)); }
       .primary:disabled { opacity: 0.6; cursor: default; }
     `,

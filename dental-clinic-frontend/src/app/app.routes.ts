@@ -5,6 +5,13 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'login' },
   {
     path: 'login',
+    title: 'Sign in | Clinic Workspace',
+    loadComponent: () => import('./login/login.component').then((m) => m.LoginComponent),
+  },
+  {
+    // Login page of one cabinet, as its manager arranged it in the interface studio.
+    path: 'login/:code',
+    title: 'Sign in | Clinic Workspace',
     loadComponent: () => import('./login/login.component').then((m) => m.LoginComponent),
   },
   {
@@ -48,6 +55,31 @@ export const routes: Routes = [
   {
     path: 'client',
     loadComponent: () => import('./client/client-portal.component').then((m) => m.ClientPortalComponent),
+  },
+  {
+    // Interface studio of the cabinet manager: edits a draft of the login page and both workspaces.
+    path: 'manager/studio',
+    canActivate: [authenticatedGuard, roleGuard('manager')],
+    loadComponent: () => import('./manager/studio/interface-studio.component').then((m) => m.InterfaceStudioComponent),
+  },
+  {
+    // The studio frames the real screens here, drawn from its draft with sample data.
+    path: 'manager/preview',
+    canActivate: [authenticatedGuard, roleGuard('manager')],
+    loadComponent: () => import('./manager/studio/studio-preview-host.component').then((m) => m.StudioPreviewHostComponent),
+    children: [
+      { path: 'login', loadComponent: () => import('./login/login.component').then((m) => m.LoginComponent) },
+      {
+        path: 'doctor',
+        loadComponent: () => import('./doctor/doctor').then((m) => m.Doctor),
+        children: [{ path: '', loadComponent: () => import('./manager/studio/studio-sample-page.component').then((m) => m.StudioSamplePageComponent) }],
+      },
+      {
+        path: 'secretaire',
+        loadComponent: () => import('./secretaire/secretaire').then((m) => m.Secretaire),
+        children: [{ path: '', loadComponent: () => import('./manager/studio/studio-sample-page.component').then((m) => m.StudioSamplePageComponent) }],
+      },
+    ],
   },
   {
     path: 'manager',

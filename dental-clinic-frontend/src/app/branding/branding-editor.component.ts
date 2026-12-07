@@ -87,7 +87,7 @@ import { CabinetThemeService } from '../core/theme/cabinet-theme.service';
       .pictures > div { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--line, #dce9f3); border-radius: 16px; }
       .row { display: flex; gap: 8px; margin-top: 4px; }
       .fields { display: grid; gap: 12px; }
-      label:not(.button) { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+      label:not(.button) { display: grid; gap: 6px; font-size: 16px; font-weight: 600; }
       input:not([type='color']):not([type='file']) { padding: 10px 12px; border: 1px solid var(--line, #dce9f3); border-radius: 12px; font: inherit; }
       .color-row { display: flex; align-items: center; gap: 10px; }
       input[type='color'] { width: 48px; height: 40px; padding: 2px; border: 1px solid var(--line, #dce9f3); border-radius: 10px; background: #fff; }
@@ -97,7 +97,7 @@ import { CabinetThemeService } from '../core/theme/cabinet-theme.service';
       .primary { border: 0; color: #fff; background: linear-gradient(135deg, var(--primary, #1689e8), var(--cyan, #06b6d4)); }
       .ghost { border: 1px solid var(--line, #dce9f3); background: #fff; color: inherit; }
       .actions { display: flex; justify-content: flex-end; }
-      .error { margin: 0; color: var(--danger, #ef4444); font-size: 14px; }
+      .error { margin: 0; color: var(--danger, #ef4444); font-size: 16px; }
     `,
   ],
 })

@@ -24,8 +24,11 @@
     <nav class="tabs" aria-label="Sections">
       <button type="button" [class.active]="view() === 'team'" (click)="view.set('team')">Équipe</button>
       <button type="button" [class.active]="view() === 'identity'" (click)="view.set('identity')">Identité du cabinet</button>
+      <button type="button" [class.active]="view() === 'interface'" (click)="view.set('interface')">Interface</button>
       <button type="button" [class.active]="view() === 'journal'" (click)="openJournal()">Journal d'accès</button>
     </nav>
+
+    <app-interface-overview *ngIf="view() === 'interface'" />
 
     <section class="card identity-card" *ngIf="view() === 'identity'">
       <p class="hint">Logo, photo, couleur et nom du propriétaire : ils apparaissent dans l'espace client et dans votre espace de travail.</p>

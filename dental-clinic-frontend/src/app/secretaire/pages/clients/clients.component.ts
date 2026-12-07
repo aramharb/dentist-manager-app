@@ -9,7 +9,7 @@ import { PatientService } from '../../services/patient.service';
 import { ModalComponent } from '../../shared/modal/modal.component';
 import { SessionService } from '../../../core/auth/session.service';
 import { ClinicUser } from '../../../shared/services/message.service';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 @Component({
   selector: 'app-secretary-clients',
@@ -24,6 +24,7 @@ export class ClientsComponent implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   query = '';
   sortBy: 'name' | 'lastVisit' | 'nextAppointment' | 'balance' = 'name';
@@ -31,7 +32,6 @@ export class ClientsComponent implements OnInit {
   patients: Patient[] = [];
   selectedPatient?: Patient;
   editingPatient?: Patient;
-  detailsOpen = false;
   formOpen = false;
   loading = false;
   saving = false;
@@ -55,6 +55,7 @@ export class ClientsComponent implements OnInit {
     this.loadPatients();
     this.loadTreatmentCatalog();
     this.loadDoctors();
+    if (this.route.snapshot.queryParamMap.get('action') === 'new') this.openForm();
   }
 
   get filteredPatients(): Patient[] {
@@ -102,7 +103,7 @@ export class ClientsComponent implements OnInit {
 
   openDetails(patient: Patient): void {
     this.selectedPatient = patient;
-    this.detailsOpen = true;
+    this.openForm(patient);
   }
 
   openForm(patient?: Patient): void {
@@ -178,7 +179,6 @@ export class ClientsComponent implements OnInit {
         this.upsertPatient(patient);
         this.selectedPatient = patient;
         this.formOpen = false;
-        this.detailsOpen = !scheduleAfterSave;
         if (scheduleAfterSave && !this.isDoctor) this.openRendezVousFor(patient);
       },
       error: (error: HttpErrorResponse) => {
@@ -260,7 +260,7 @@ export class ClientsComponent implements OnInit {
     })).subscribe({
       next: () => {
         this.patients = this.patients.filter((item) => item.id !== patient.id);
-        this.detailsOpen = false;
+        this.formOpen = false;
         this.selectedPatient = undefined;
       },
       error: (error: HttpErrorResponse) => {

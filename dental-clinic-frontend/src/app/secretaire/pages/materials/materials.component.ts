@@ -1,6 +1,7 @@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Component, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { materials as mockMaterials } from '../../data/mock-secretary.data';
 import {
   InventoryMaterial,
@@ -20,6 +21,7 @@ import { ModalComponent } from '../../shared/modal/modal.component';
 export class MaterialsComponent implements OnInit {
   private readonly materialService = inject(MaterialService);
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly route = inject(ActivatedRoute);
 
   materials: InventoryMaterial[] = [];
   query = '';
@@ -40,6 +42,7 @@ export class MaterialsComponent implements OnInit {
       return;
     }
     this.loadMaterials();
+    if (this.route.snapshot.queryParamMap.get('action') === 'new') this.openMaterial();
   }
 
   get categories(): string[] {

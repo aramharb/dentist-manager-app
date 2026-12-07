@@ -20,7 +20,7 @@
     </div>
   </header>
 
-  <main class="admin-content">
+  <main class="admin-content wide">
     <nav class="tabs" aria-label="Administration sections">
       <button type="button" [class.active]="view() === 'cabinets'" (click)="showCabinets()">
         Cabinets <span class="count">{{ cabinetTotals().total }}</span>
@@ -32,11 +32,50 @@
 
     <ng-container *ngIf="view() === 'cabinets'">
       <section class="stat-strip" aria-label="Cabinet summary">
-        <article><small>Cabinets</small><strong>{{ cabinetTotals().total }}</strong></article>
-        <article><small>Active cabinets</small><strong>{{ cabinetTotals().active }}</strong></article>
+        <article>
+          <small>Cabinets</small><strong>{{ cabinetTotals().total }}</strong>
+          <span>{{ cabinetTotals().active }} active</span>
+        </article>
         <article><small>Doctors</small><strong>{{ cabinetTotals().doctors }}</strong></article>
         <article><small>Secretaries</small><strong>{{ cabinetTotals().secretaries }}</strong></article>
         <article><small>Patients</small><strong>{{ cabinetTotals().patients }}</strong></article>
+        <article><small>Appointments</small><strong>{{ cabinetTotals().appointments }}</strong></article>
+        <article><small>Treatments</small><strong>{{ cabinetTotals().treatments }}</strong></article>
+        <article>
+          <small>Accounts</small><strong>{{ stats().total }}</strong>
+          <span>{{ stats().active }} active</span>
+        </article>
+      </section>
+
+      <section class="insights" aria-label="Cabinet insights">
+        <article class="card" *ngFor="let chart of cabinetCharts()">
+          <h3>{{ chart.title }}</h3>
+          <p class="empty" *ngIf="!chart.rows.length">No data yet.</p>
+          <ul class="bars">
+            <li *ngFor="let row of chart.rows">
+              <span class="bar-label" [title]="row.cabinet.name">{{ row.cabinet.name }}</span>
+              <span class="bar-track"><span class="bar-fill" [style.width.%]="row.percent"></span></span>
+              <strong>{{ row.value }}</strong>
+            </li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>Needs attention</h3>
+          <dl class="attention">
+            <div [class.warn]="accountHealth().locked"><dt>Locked accounts</dt><dd>{{ accountHealth().locked }}</dd></div>
+            <div [class.warn]="accountHealth().pending"><dt>Pending invitations</dt><dd>{{ accountHealth().pending }}</dd></div>
+            <div><dt>Inactive accounts</dt><dd>{{ accountHealth().inactive }}</dd></div>
+            <div [class.warn]="accountHealth().withoutManager.length">
+              <dt>Cabinets without a manager</dt><dd>{{ accountHealth().withoutManager.length }}</dd>
+            </div>
+          </dl>
+          <div class="chips" *ngIf="accountHealth().withoutManager.length">
+            <button class="ghost-button" type="button" *ngFor="let cabinet of accountHealth().withoutManager" (click)="openCabinetEdit(cabinet)">
+              {{ cabinet.name }}
+            </button>
+          </div>
+        </article>
       </section>
 
       <section class="card">
@@ -52,7 +91,7 @@
         <p class="empty" *ngIf="!loading() && !cabinets().length">No cabinet yet. Create the first one.</p>
 
         <div class="cabinet-grid" *ngIf="cabinets().length">
-          <article class="cabinet-card" *ngFor="let cabinet of cabinets()" [class.inactive]="!cabinet.active">
+          <article class="cabinet-card" *ngFor="let cabinet of cabinets()" [class.inactive]="!cabinet.active" (click)="openCabinetEdit(cabinet)">
             <header>
               <div>
                 <h2>{{ cabinet.name }}</h2>
@@ -80,29 +119,15 @@
               <div><dt>Appointments</dt><dd>{{ cabinet.stats.appointments }}</dd></div>
             </dl>
             <div class="row-actions">
-              <button class="ghost-button" type="button" (click)="showAccounts(cabinet.id)">Members</button>
-              <button class="ghost-button" type="button" (click)="openCabinetEdit(cabinet)">Edit</button>
-              <button class="ghost-button" type="button" (click)="openBranding(cabinet)">Identity</button>
-              <button class="ghost-button" type="button" [disabled]="saving()" (click)="openReplaceManager(cabinet)">
-                {{ cabinet.manager ? 'Replace manager' : 'Set manager' }}
-              </button>
+              <button class="ghost-button" type="button" (click)="$event.stopPropagation(); openCabinetEdit(cabinet)">Edit</button>
               <button
                 class="ghost-button"
                 type="button"
                 [class.danger]="cabinet.active"
                 [disabled]="saving()"
-                (click)="toggleCabinetActive(cabinet)"
+                (click)="$event.stopPropagation(); toggleCabinetActive(cabinet)"
               >
                 {{ cabinet.active ? 'Disable' : 'Enable' }}
-              </button>
-              <button
-                class="ghost-button danger"
-                type="button"
-                *ngIf="isCabinetEmpty(cabinet)"
-                [disabled]="saving()"
-                (click)="deleteCabinet(cabinet)"
-              >
-                Delete
               </button>
             </div>
           </article>
@@ -203,7 +228,7 @@
     </ng-container>
   </main>
 
-  <app-modal [open]="!!dialogMode" [title]="dialogTitle" [eyebrow]="isCabinetDialog ? 'Cabinet' : 'Staff account'" (dismissed)="closeDialog()">
+  <app-modal [open]="!!dialogMode && dialogMode !== 'branding'" [title]="dialogTitle" [eyebrow]="isCabinetDialog ? 'Cabinet' : 'Staff account'" (dismissed)="closeDialog()">
     <form class="user-form" (submit)="$event.preventDefault(); submit()">
       <ng-container *ngIf="isCabinetDialog">
         <label>
@@ -308,6 +333,56 @@
         </button>
       </div>
     </form>
+
+    <ng-container *ngIf="dialogMode === 'cabinet-edit' && selectedCabinet as cabinet">
+      <section class="panel-section">
+        <div class="panel-heading">
+          <h3>Manager</h3>
+          <button class="ghost-button" type="button" [disabled]="saving()" (click)="openReplaceManager(cabinet)">
+            {{ cabinet.manager ? 'Replace manager' : 'Set manager' }}
+          </button>
+        </div>
+        <p class="hint">{{ cabinet.manager ? cabinet.manager.fullName + ' (' + cabinet.manager.username + ')' : 'This cabinet has no manager.' }}</p>
+      </section>
+
+      <section class="panel-section">
+        <div class="panel-heading">
+          <h3>Team &amp; passwords</h3>
+          <button class="ghost-button" type="button" (click)="manageMembers(cabinet)">Manage accounts</button>
+        </div>
+        <p class="hint">“Reset password” creates a one-time link where the person chooses a new password.</p>
+        <ul class="member-list">
+          <li *ngFor="let user of membersOf(cabinet)">
+            <div class="member-name">
+              <strong>{{ user.fullName }}</strong>
+              <small class="mono">{{ user.username }}</small>
+            </div>
+            <span class="role-badge" [attr.data-role]="user.role">{{ roleLabels[user.role] }}</span>
+            <span class="status" [class.on]="user.active && !user.locked">{{ !user.active ? 'Inactive' : user.locked ? 'Locked' : user.invitationPending ? 'Invited' : 'Active' }}</span>
+            <div class="row-actions">
+              <button class="ghost-button" type="button" *ngIf="user.locked" [disabled]="saving()" (click)="unlock(user)">Unlock</button>
+              <button class="ghost-button" type="button" [disabled]="saving() || !user.active" (click)="sendInvitation(user)">Reset password</button>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section class="panel-section">
+        <div class="panel-heading">
+          <h3>Identity</h3>
+          <button class="ghost-button" type="button" (click)="openBranding(cabinet)">Edit identity</button>
+        </div>
+        <p class="hint">Logo, colors, owner name and tagline of this cabinet.</p>
+      </section>
+
+      <section class="panel-section" *ngIf="isCabinetEmpty(cabinet)">
+        <div class="panel-heading">
+          <h3>Delete cabinet</h3>
+          <button class="ghost-button danger" type="button" [disabled]="saving()" (click)="deleteCabinet(cabinet)">Delete</button>
+        </div>
+        <p class="hint">Possible only while the cabinet is empty.</p>
+      </section>
+    </ng-container>
   </app-modal>
 
   <app-modal [open]="dialogMode === 'branding'" title="Cabinet identity" eyebrow="Branding" (dismissed)="closeBranding()">

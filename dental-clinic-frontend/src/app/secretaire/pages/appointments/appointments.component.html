@@ -49,26 +49,32 @@
           [class.state-full]="day.state === 'full'"
           (click)="selectDate(day.iso)"
           [attr.aria-label]="day.iso + ', ' + calendarStateLabel(day.state) + ', ' + day.appointmentCount + ' appointments'">
-          <span class="day-number">{{ day.date.getDate() }}</span>
-          <span class="day-bookings" *ngIf="day.appointmentCount">{{ day.appointmentCount }} appointment{{ day.appointmentCount === 1 ? '' : 's' }}</span>
-          <span class="doctor-indicators" *ngIf="!isDoctor" aria-hidden="true">
-            <i *ngFor="let doctor of day.doctorIndicators" [class.working]="doctor.working"
-              [class.booked]="doctor.working && !doctor.bookable"
+          <span class="day-head">
+            <span class="day-number">{{ day.date.getDate() }}</span>
+            <span class="day-badge" *ngIf="day.past">PAST</span>
+            <span class="day-badge" *ngIf="!day.past">
+              <ng-container *ngIf="!isDoctor && day.workingDoctorCount">{{ day.state === 'full' ? 'FULL' : day.freeDoctorCount + ' free' }}</ng-container>
+              <ng-container *ngIf="!isDoctor && !day.workingDoctorCount">OFF</ng-container>
+              <ng-container *ngIf="isDoctor">{{ day.state === 'unavailable' ? 'OFF' : day.state === 'full' ? 'FULL' : 'FREE' }}</ng-container>
+            </span>
+          </span>
+          <span class="doctor-rows" *ngIf="!isDoctor">
+            <span class="doctor-row" *ngFor="let doctor of day.doctorIndicators"
+              [class.free]="doctor.bookable" [class.busy]="doctor.working && !doctor.bookable" [class.off]="!doctor.working"
               [attr.title]="doctor.doctorName + ': ' + doctor.hoursLabel + ' · ' + doctor.appointmentCount + ' appointments'">
-              {{ doctor.initials }}
-            </i>
+              <b>{{ doctor.bookable ? '✓' : doctor.working ? '●' : '✕' }}</b>
+              <span class="name">{{ doctor.doctorName }}</span>
+            </span>
           </span>
-          <span class="day-availability">
-            <i></i>{{ calendarStateLabel(day.state) }}
-          </span>
+          <span class="day-bookings" *ngIf="day.appointmentCount">{{ day.appointmentCount }} appointment{{ day.appointmentCount === 1 ? '' : 's' }}</span>
         </button>
       </div>
 
       <div class="calendar-legend" aria-label="Calendar legend">
-        <span><i class="available-dot"></i>Available</span>
-        <span><i class="partial-dot"></i>Partially booked</span>
-        <span><i class="full-dot"></i>Fully booked</span>
-        <span><i class="unavailable-dot"></i>Unavailable</span>
+        <span class="lg free">✓ Doctor free</span>
+        <span class="lg busy">● Doctor fully booked</span>
+        <span class="lg off">✕ Doctor not working</span>
+        <span class="lg past">Past day</span>
       </div>
     </article>
 
@@ -160,7 +166,7 @@
             <strong>{{ doctor.doctorName }}</strong>
             <small>{{ doctor.hoursLabel }} · {{ doctor.appointmentCount }} appointment{{ doctor.appointmentCount === 1 ? '' : 's' }}</small>
           </span>
-          <i>{{ !doctor.working ? 'Not working' : doctor.bookable ? 'Available' : 'Fully booked' }}</i>
+          <i>{{ !doctor.working ? '✕ Off' : doctor.bookable ? '✓ Free' : '● Full' }}</i>
         </button>
       </div>
 

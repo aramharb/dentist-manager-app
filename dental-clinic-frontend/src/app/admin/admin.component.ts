@@ -96,6 +96,33 @@ export class AdminComponent implements OnInit {
       doctors: all.reduce((sum, cabinet) => sum + cabinet.stats.doctors, 0),
       secretaries: all.reduce((sum, cabinet) => sum + cabinet.stats.secretaries, 0),
       patients: all.reduce((sum, cabinet) => sum + cabinet.stats.patients, 0),
+      appointments: all.reduce((sum, cabinet) => sum + cabinet.stats.appointments, 0),
+      treatments: all.reduce((sum, cabinet) => sum + cabinet.stats.treatments, 0),
+    };
+  });
+
+  /** Cabinets compared with each other; bar widths are relative to the largest one. */
+  readonly cabinetCharts = computed(() =>
+    ([
+      ['patients', 'Patients per cabinet'],
+      ['appointments', 'Appointments per cabinet'],
+    ] as const).map(([key, title]) => {
+      const max = Math.max(1, ...this.cabinets().map((cabinet) => cabinet.stats[key]));
+      const rows = this.cabinets()
+        .map((cabinet) => ({ cabinet, value: cabinet.stats[key], percent: (cabinet.stats[key] / max) * 100 }))
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 6);
+      return { title, rows };
+    }),
+  );
+
+  readonly accountHealth = computed(() => {
+    const all = this.accounts();
+    return {
+      locked: all.filter((user) => user.active && user.locked).length,
+      pending: all.filter((user) => user.active && user.invitationPending).length,
+      inactive: all.filter((user) => !user.active).length,
+      withoutManager: this.cabinets().filter((cabinet) => !cabinet.manager),
     };
   });
 
@@ -187,6 +214,7 @@ export class AdminComponent implements OnInit {
     );
   }
 
+  /** Only an empty cabinet can be deleted. */
   deleteCabinet(cabinet: Cabinet): void {
     if (typeof window !== 'undefined' && !window.confirm(`Delete the empty cabinet "${cabinet.name}"?`)) return;
     this.save(this.cabinetApi.delete(cabinet.id), `${cabinet.name} was deleted.`);
@@ -260,6 +288,19 @@ export class AdminComponent implements OnInit {
     this.save(this.users.unlock(user.id), `${user.fullName} can sign in again.`);
   }
 
+  /** The manager first, then doctors and secretaries of one cabinet. */
+  membersOf(cabinet: Cabinet): AdminUser[] {
+    const rank: Record<UserRole, number> = { manager: 0, doctor: 1, secretaire: 2, admin: 3 };
+    return this.accounts()
+      .filter((user) => user.cabinetId === cabinet.id)
+      .sort((a, b) => rank[a.role] - rank[b.role] || a.fullName.localeCompare(b.fullName));
+  }
+
+  manageMembers(cabinet: Cabinet): void {
+    this.closeDialog();
+    this.showAccounts(cabinet.id);
+  }
+
   openReplaceManager(cabinet: Cabinet): void {
     this.selectedCabinet = cabinet;
     this.cabinetForm = { ...this.emptyCabinetForm(), name: cabinet.name };
@@ -272,6 +313,11 @@ export class AdminComponent implements OnInit {
 
   closeDialog(): void {
     if (this.saving()) return;
+    // Replacing the manager is a step inside the cabinet panel: cancelling goes back to it.
+    if (this.dialogMode === 'manager' && this.selectedCabinet) {
+      this.openCabinetEdit(this.selectedCabinet);
+      return;
+    }
     this.dialogMode = null;
     this.selected = null;
     this.selectedCabinet = null;

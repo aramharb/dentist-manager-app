@@ -7,6 +7,7 @@ import { AuthService } from '../../login/auth.service';
 import { MessageService } from '../../shared/services/message.service';
 import { NotificationService } from '../notifications/notification.service';
 import { SessionService, homeFor, workspaceFor } from './session.service';
+import { isStudioPreviewWindow } from '../interface/studio-preview.service';
 
 const SESSION_SYNC_INTERVAL_MS = 45_000;
 
@@ -26,6 +27,8 @@ export class SessionLifecycleService {
   initialize(): Promise<void> | void {
     if (!isPlatformBrowser(this.platformId) || this.started) return;
     this.started = true;
+    // A studio preview frame borrows the manager's stored session; the studio window keeps it alive.
+    if (isStudioPreviewWindow()) return;
     this.hadIdentifiedUser = !!this.session.currentUser;
     this.bindLifecycle();
 
