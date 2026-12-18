@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.demo.dto.InterfaceDto;
 import com.example.demo.dto.InterfaceDto.Layout;
-import com.example.demo.dto.InterfaceDto.ScreenLayout;
 import com.example.demo.entity.Cabinet;
 import com.example.demo.exception.ResourceNotFoundException;
 import com.example.demo.repository.CabinetRepository;
@@ -26,8 +25,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Interface studio of a cabinet: the manager's draft, the published versions and the studio photos.
- * Every query names the cabinet explicitly; the cabinet always comes from the caller's login (or,
- * for the public login page, from the cabinet code), never from the request body.
+ * Every query names the cabinet explicitly; the cabinet comes from the manager's login, from the path
+ * of an admin route.
  */
 @Service
 public class CabinetInterfaceService {
@@ -53,7 +52,14 @@ public class CabinetInterfaceService {
         this.accessLog = accessLog;
     }
 
-    // ------------------------------------------------------------------ manager
+    // ------------------------------------------------------------------ manager and admin
+
+    /** The cabinet an admin asked for; managers never name one, theirs comes from their login. */
+    @Transactional(readOnly = true)
+    public Long requireCabinet(Long cabinetId) {
+        if (!cabinetRepository.existsById(cabinetId)) throw new ResourceNotFoundException("Cabinet", cabinetId);
+        return cabinetId;
+    }
 
     @Transactional(readOnly = true)
     public InterfaceDto.ManagerState state(Long cabinetId) {
@@ -61,20 +67,28 @@ public class CabinetInterfaceService {
         Layout liveLayout = live.map(Live::layout).orElseGet(InterfaceLayouts::defaults);
         Draft draft = draft(cabinetId).orElseGet(() -> new Draft(liveLayout, 0, null));
         List<String> changed = InterfaceLayouts.changedScreens(liveLayout, draft.layout()).stream()
-                .map(Screen::key).toList();
+                .filter(screen -> screen != Screen.LOGIN).map(Screen::key).toList();
         return new InterfaceDto.ManagerState(draft.layout(), draft.revision(), draft.updatedAt(),
                 live.map(Live::version).orElse(null), liveLayout, changed);
     }
 
     @Transactional
     public InterfaceDto.ManagerState saveDraft(ClinicPrincipal actor, InterfaceDto.DraftRequest request) {
-        Long cabinetId = actor.requireCabinetId();
+        return saveDraft(actor, actor.requireCabinetId(), request);
+    }
+
+    @Transactional
+    public InterfaceDto.ManagerState saveDraft(ClinicPrincipal actor, Long cabinetId, InterfaceDto.DraftRequest request) {
         int current = lockDraft(cabinetId);
         if (request.revision() != current) {
             throw new BusinessRuleException(
                     "The interface was changed in another window. Reload the studio to see the latest version.");
         }
-        Layout layout = InterfaceLayouts.normalize(request.layout(), photoId -> photoBelongs(cabinetId, photoId));
+        Layout previous = draft(cabinetId).map(Draft::layout)
+                .orElseGet(() -> live(cabinetId).map(Live::layout).orElseGet(InterfaceLayouts::defaults));
+        Layout layout = InterfaceLayouts.normalize(request.layout().with(Screen.LOGIN, null),
+                photoId -> photoBelongs(cabinetId, photoId))
+                .with(Screen.LOGIN, previous.login());
         jdbc.update("""
                 update cabinet_interface
                 set draft = ?::jsonb, draft_revision = draft_revision + 1, draft_updated_at = now(), draft_updated_by = ?
@@ -85,10 +99,18 @@ public class CabinetInterfaceService {
 
     @Transactional
     public InterfaceDto.ManagerState publish(ClinicPrincipal actor, InterfaceDto.PublishRequest request, String address) {
-        Long cabinetId = actor.requireCabinetId();
-        lockDraft(cabinetId);
+        return publish(actor, actor.requireCabinetId(), request, address);
+    }
+
+    @Transactional
+    public InterfaceDto.ManagerState publish(ClinicPrincipal actor, Long cabinetId, InterfaceDto.PublishRequest request,
+            String address) {
         Set<Screen> screens = request.screens().stream().map(Screen::parse)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (screens.contains(Screen.LOGIN)) {
+            throw new BusinessRuleException("The sign-in page is shared by all clinics.");
+        }
+        lockDraft(cabinetId);
         Layout live = live(cabinetId).map(Live::layout).orElseGet(InterfaceLayouts::defaults);
         Layout draft = draft(cabinetId).map(Draft::layout).orElse(live);
         List<Screen> toPublish = InterfaceLayouts.changedScreens(live, draft).stream().filter(screens::contains).toList();
@@ -98,7 +120,7 @@ public class CabinetInterfaceService {
         String summary = blankToNull(request.summary());
         int version = insertVersion(actor, cabinetId, published, toPublish,
                 summary != null ? summary : "Published: " + keys(toPublish));
-        accessLog.record(actor, "UPDATE", "interface", (long) version, address);
+        accessLog.recordIn(cabinetId, actor, "UPDATE", "interface", (long) version, address);
         return state(cabinetId);
     }
 
@@ -113,6 +135,7 @@ public class CabinetInterfaceService {
                 .stream().findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Interface version", (long) versionNo));
         Layout live = live(cabinetId).map(Live::layout).orElseGet(InterfaceLayouts::defaults);
+        restored = restored.with(Screen.LOGIN, live.login());
         List<Screen> changed = InterfaceLayouts.changedScreens(live, restored);
         if (changed.isEmpty()) throw new BusinessRuleException("This version is already the one online.");
 
@@ -143,7 +166,11 @@ public class CabinetInterfaceService {
 
     @Transactional
     public InterfaceDto.ImageUploaded uploadImage(ClinicPrincipal actor, byte[] data) {
-        Long cabinetId = actor.requireCabinetId();
+        return uploadImage(actor, actor.requireCabinetId(), data);
+    }
+
+    @Transactional
+    public InterfaceDto.ImageUploaded uploadImage(ClinicPrincipal actor, Long cabinetId, byte[] data) {
         String contentType = ImageTypes.requireImage(data);
         Integer count = jdbc.queryForObject("select count(*) from cabinet_interface_image where cabinet_id = ?",
                 Integer.class, cabinetId);
@@ -163,7 +190,7 @@ public class CabinetInterfaceService {
                 (rs, row) -> new Image(rs.getString(1), rs.getBytes(2)), imageId, cabinetId).stream().findFirst();
     }
 
-    // ------------------------------------------------------------------ staff and public login page
+    // ------------------------------------------------------------------ staff workspaces
 
     /** The live layout of the caller's own workspace (defaults while nothing is published). */
     @Transactional(readOnly = true)
@@ -176,20 +203,31 @@ public class CabinetInterfaceService {
     }
 
     @Transactional(readOnly = true)
-    public InterfaceDto.LoginInterface forLogin(String code) {
-        Cabinet cabinet = activeCabinet(code);
-        Optional<Live> live = live(cabinet.getId());
-        ScreenLayout login = live.map(Live::layout).orElseGet(InterfaceLayouts::defaults).login();
-        return new InterfaceDto.LoginInterface(cabinet.getId(), cabinet.getName(), cabinet.getPrimaryColor(),
-                live.map(Live::version).orElse(null), login, login.photoId() != null);
+    public InterfaceDto.Published forPublicCabinet(Long cabinetId) {
+        requireActiveCabinet(cabinetId);
+        Optional<Live> live = live(cabinetId);
+        return new InterfaceDto.Published(live.map(Live::version).orElse(null), Screen.CLIENT.key(),
+                live.map(version -> version.layout().client()).orElseGet(() -> InterfaceLayouts.defaults(Screen.CLIENT)));
     }
 
-    /** Only the photo of the live login page is public; draft uploads stay private to the manager. */
     @Transactional(readOnly = true)
-    public Optional<Image> loginPhoto(String code) {
-        Cabinet cabinet = activeCabinet(code);
-        return live(cabinet.getId()).map(live -> live.layout().login().photoId())
-                .flatMap(photoId -> image(cabinet.getId(), photoId));
+    public Optional<Image> publicImage(Long cabinetId, Long imageId) {
+        var layout = forPublicCabinet(cabinetId).layout();
+        if (layout.elements().values().stream().noneMatch(element -> imageId.equals(element.imageId()))) {
+            return Optional.empty();
+        }
+        return image(cabinetId, imageId);
+    }
+
+    private void requireActiveCabinet(Long cabinetId) {
+        cabinetRepository.findById(cabinetId).filter(cabinet -> Boolean.TRUE.equals(cabinet.getActive()))
+                .orElseThrow(() -> new ResourceNotFoundException("Cabinet", cabinetId));
+    }
+
+    private boolean photoBelongs(Long cabinetId, long photoId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists(select 1 from cabinet_interface_image where cabinet_id = ? and id = ?)
+                """, Boolean.class, cabinetId, photoId));
     }
 
     // ------------------------------------------------------------------ storage
@@ -232,19 +270,6 @@ public class CabinetInterfaceService {
                 select ?, ?, ?::jsonb, ?, ?, l.id, l.full_name from login l where l.id = ?
                 """, cabinetId, version, json(layout), keys(screens), summary, actor.userId(), actor.userId());
         return version;
-    }
-
-    private boolean photoBelongs(Long cabinetId, long photoId) {
-        Integer count = jdbc.queryForObject(
-                "select count(*) from cabinet_interface_image where id = ? and cabinet_id = ?", Integer.class,
-                photoId, cabinetId);
-        return count != null && count > 0;
-    }
-
-    private Cabinet activeCabinet(String code) {
-        return cabinetRepository.findByCodeIgnoreCase(code == null ? "" : code.strip())
-                .filter(cabinet -> Boolean.TRUE.equals(cabinet.getActive()))
-                .orElseThrow(() -> new ResourceNotFoundException("Cabinet", code));
     }
 
     private String json(Layout layout) {

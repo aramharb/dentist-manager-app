@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   CabinetBranding,
   ClientApiService,
@@ -39,6 +39,9 @@ const STATUS_LABELS: Record<MyRequest['effectiveStatus'], string> = {
 })
 export class ClientPortalComponent implements OnInit {
   private readonly api = inject(ClientApiService);
+  private readonly preferredCabinetId = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('cabinetId'));
+  private membershipsLoaded = false;
+  private preferredCabinetOpened = false;
   readonly session = inject(ClientSessionService);
 
   readonly cabinets = signal<CabinetBranding[]>([]);
@@ -69,6 +72,7 @@ export class ClientPortalComponent implements OnInit {
   weekStart = this.today();
 
   readonly accent = computed(() => this.selected()?.primaryColor ?? '#1689E8');
+  readonly preferredCabinet = computed(() => this.cabinets().find((cabinet) => cabinet.cabinetId === this.preferredCabinetId));
   readonly accentText = computed(() => this.contrastColor(this.accent()));
   readonly pendingCount = computed(() => this.requests().filter((r) => r.status === 'PENDING').length);
 
@@ -77,6 +81,7 @@ export class ClientPortalComponent implements OnInit {
       next: (cabinets) => {
         this.cabinets.set(cabinets);
         this.loadingCabinets.set(false);
+        this.openPreferredCabinet();
       },
       error: () => this.loadingCabinets.set(false),
     });
@@ -144,12 +149,14 @@ export class ClientPortalComponent implements OnInit {
     this.session.clear();
     this.memberships.set([]);
     this.requests.set([]);
+    this.membershipsLoaded = false;
     this.resetBooking();
   }
 
   // ------------------------------------------------------------------ booking
 
   chooseCabinet(cabinet: CabinetBranding): void {
+    this.preferredCabinetOpened = true;
     this.error.set('');
     this.selected.set(cabinet);
     const membership = this.memberships().find((m) => m.cabinet.cabinetId === cabinet.cabinetId);
@@ -296,8 +303,22 @@ export class ClientPortalComponent implements OnInit {
   // ------------------------------------------------------------------ internals
 
   private loadAccountData(): void {
-    this.api.memberships().subscribe({ next: (items) => this.memberships.set(items), error: (e) => this.fail(e) });
+    this.api.memberships().subscribe({
+      next: (items) => {
+        this.memberships.set(items);
+        this.membershipsLoaded = true;
+        this.openPreferredCabinet();
+      },
+      error: (e) => this.fail(e),
+    });
     this.api.requests().subscribe({ next: (items) => this.requests.set(items), error: (e) => this.fail(e) });
+  }
+
+  private openPreferredCabinet(): void {
+    const cabinet = this.preferredCabinet();
+    if (cabinet && this.session.isAuthenticated && this.membershipsLoaded && !this.preferredCabinetOpened && this.step() === 'cabinet') {
+      this.chooseCabinet(cabinet);
+    }
   }
 
   private loadDoctors(): void {

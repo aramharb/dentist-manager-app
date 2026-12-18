@@ -22,12 +22,18 @@ public class RecordAccessLogService {
 
     /** Never fails the request it is attached to. */
     public void record(ClinicPrincipal actor, String action, String resource, Long resourceId, String address) {
+        recordIn(actor.cabinetId(), actor, action, resource, resourceId, address);
+    }
+
+    /** Same, in the journal of a given cabinet: an admin has no cabinet of their own. */
+    public void recordIn(Long cabinetId, ClinicPrincipal actor, String action, String resource, Long resourceId,
+            String address) {
         try {
-            if (actor.cabinetId() == null) return;
+            if (cabinetId == null) return;
             jdbc.update("""
                     insert into record_access_log (cabinet_id, user_id, user_name, user_role, action, resource, resource_id, client_address)
                     select ?, l.id, l.full_name, l.role, ?, ?, ?, ? from login l where l.id = ?
-                    """, actor.cabinetId(), action, resource, resourceId, address, actor.userId());
+                    """, cabinetId, action, resource, resourceId, address, actor.userId());
         } catch (RuntimeException exception) {
             log.warn("Could not write the access log entry: {}", exception.getMessage());
         }

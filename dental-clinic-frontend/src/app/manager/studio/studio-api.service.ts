@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable } from 'rxjs';
 import { InterfaceLayout, InterfaceScreen } from '../../core/interface/interface.models';
 import { RegistryScreen } from './studio-edits';
 
@@ -14,11 +14,23 @@ export interface StudioState {
   changedScreens: InterfaceScreen[];
 }
 
-/** Manager endpoints of the interface studio; the cabinet always comes from the manager's login. */
+/**
+ * Endpoints of the interface studio. The manager's cabinet comes from their login; the admin names
+ * one with {@link useCabinet}.
+ */
 @Injectable({ providedIn: 'root' })
 export class StudioApiService {
   private readonly http = inject(HttpClient);
-  private readonly base = '/api/manager/interface';
+  private base = '/api/manager/interface';
+
+  useCabinet(cabinetId: number): void {
+    this.base = `/api/admin/cabinets/${cabinetId}/interface`;
+  }
+
+  /** Puts the draft of these screens online. */
+  publish(screens: InterfaceScreen[]): Observable<StudioState> {
+    return this.http.post<StudioState>(`${this.base}/publish`, { screens, summary: null });
+  }
 
   state(): Observable<StudioState> {
     return this.http.get<StudioState>(this.base);
@@ -33,14 +45,13 @@ export class StudioApiService {
     return this.http.put<StudioState>(`${this.base}/draft`, { revision, layout });
   }
 
-  uploadImage(file: File): Observable<{ id: number; contentType: string }> {
-    const data = new FormData();
-    data.append('file', file);
-    return this.http.post<{ id: number; contentType: string }>(`${this.base}/images`, data);
+  uploadImage(file: File): Observable<{ id: number }> {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<{ id: number }>(`${this.base}/images`, body);
   }
 
-  /** A studio photo as a local address the page (and its preview frame) can show. */
-  imageUrl(id: number): Observable<string> {
-    return this.http.get(`${this.base}/images/${id}`, { responseType: 'blob' }).pipe(map((blob) => URL.createObjectURL(blob)));
+  image(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/images/${id}`, { responseType: 'blob' });
   }
 }

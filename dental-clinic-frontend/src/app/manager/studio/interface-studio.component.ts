@@ -18,7 +18,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import {
   DEFAULT_TEXTS,
-  INTERFACE_SCREENS,
+  ElementLayout,
+  STUDIO_ELEMENT_ID,
+  STUDIO_ELEMENT_TEXT_LIMIT,
+  WORKSPACE_SCREENS,
   InterfaceLayout,
   InterfaceScreen,
   ItemState,
@@ -28,9 +31,11 @@ import {
   defaultLayout,
   layoutText,
 } from '../../core/interface/interface.models';
-import { STUDIO_PREVIEW_PATH, StudioPreviewMessage, StudioPreviewMove, StudioPreviewState } from '../../core/interface/studio-preview.service';
+import { STUDIO_PREVIEW_PATH, StudioPartSelection, StudioPreviewMessage, StudioPreviewMove, StudioPreviewState } from '../../core/interface/studio-preview.service';
+import { AdminCabinetService, Cabinet } from '../../admin/admin-user.service';
 import { SessionService } from '../../core/auth/session.service';
 import { StudioApiService } from './studio-api.service';
+import { CLINIC_ICONS } from '../../secretaire/shared/clinic-icon/clinic-icon.component';
 import {
   ACCENT_SWATCHES,
   AREA_NAMES,
@@ -66,16 +71,16 @@ const AUTOSAVE_DELAY_MS = 800;
 const HISTORY_LIMIT = 80;
 /** Keystrokes in the same field within this time are undone together. */
 const TYPING_MERGE_MS = 1500;
-const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 
 /**
- * The manager's interface studio: a framed preview of the real login page and workspaces, a layers
- * panel to order and show blocks, and a settings panel for texts, photo, menu, indicators and colour.
+ * The interface studio previews the actual staff workspaces and edits their cabinet's draft.
  * Every change goes into the cabinet's draft (saved automatically); staff only see published versions.
  */
 @Component({
   selector: 'app-interface-studio',
   imports: [RouterLink],
+  // Its own instance: the cabinet chosen by an admin must not stick to the manager's pages.
+  providers: [StudioApiService],
   templateUrl: './interface-studio.component.html',
   styleUrl: './interface-studio.component.css',
 })
@@ -85,9 +90,19 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
-  readonly cabinetName = inject(SessionService).currentUser?.cabinetName || 'votre cabinet';
+  private readonly cabinets = inject(AdminCabinetService);
+  private readonly session = inject(SessionService);
+  /** Set when an admin edits a cabinet; null for the manager (own cabinet). */
+  readonly adminCabinetId = Number(this.route.snapshot.paramMap.get('id')) || null;
+  private readonly adminCabinet = signal<Cabinet | null>(null);
+  private readonly ownCabinetName = this.session.currentUser?.cabinetName || 'votre cabinet';
+  readonly cabinetId = this.adminCabinetId ?? this.session.currentUser?.cabinetId ?? null;
+  readonly cabinetName = computed(() => (this.adminCabinetId ? (this.adminCabinet()?.name ?? '…') : this.ownCabinetName));
+  readonly backLink = this.adminCabinetId ? ['/admin/cabinets', this.adminCabinetId] : ['/manager'];
+  readonly backQuery = { tab: this.adminCabinetId ? 'screens' : 'interface' };
+  readonly publishing = signal(false);
 
-  readonly screens = INTERFACE_SCREENS;
+  readonly screens = WORKSPACE_SCREENS;
   readonly screenNames = SCREEN_NAMES;
   readonly devices = Object.entries(DEVICES).map(([id, device]) => ({ id: id as Device, ...device }));
   readonly swatches = ACCENT_SWATCHES;
@@ -95,23 +110,34 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
 
   private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('frame');
   private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
+  private readonly settings = viewChild<ElementRef<HTMLElement>>('settings');
 
   readonly registry = signal<Partial<Record<InterfaceScreen, RegistryScreen>>>({});
   readonly draft = signal<InterfaceLayout | null>(null);
   readonly live = signal<InterfaceLayout | null>(null);
   readonly liveVersion = signal<number | null>(null);
-  readonly screen = signal<InterfaceScreen>('doctor');
+  readonly screen = signal<Exclude<InterfaceScreen, 'login'>>('doctor');
   readonly device = signal<Device>('desktop');
   readonly selected = signal<string | null>(null);
+  readonly selectedPart = signal<StudioPartSelection | null>(null);
+  readonly partTextLimit = STUDIO_ELEMENT_TEXT_LIMIT;
+  readonly partIcons = CLINIC_ICONS;
+  readonly uploadingImage = signal(false);
+  readonly imageError = signal('');
+  private readonly imageUrls = signal<Record<number, string>>({});
+  private readonly requestedImages = new Set<number>();
+  private destroyed = false;
+  readonly partLayout = computed(() => {
+    const part = this.selectedPart();
+    return part ? this.layout()?.elements?.[part.id] : undefined;
+  });
+  readonly hiddenParts = computed(() => Object.entries(this.layout()?.elements ?? {})
+    .filter(([, element]) => element.hidden).map(([id]) => id));
   readonly status = signal<SaveStatus>('loading');
   readonly statusMessage = signal('');
   readonly loadError = signal('');
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
-  readonly photoUrls = signal<Record<number, string>>({});
-  readonly photoIds = signal<number[]>([]);
-  readonly uploading = signal(false);
-  readonly photoError = signal('');
   readonly customAccent = signal('');
   private readonly frameReady = signal(false);
   private readonly stageWidth = signal(0);
@@ -133,12 +159,22 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
   readonly changed = computed(() => {
     const draft = this.draft();
     const live = this.live();
-    return draft && live ? changedScreens(draft, live) : [];
+    return draft && live ? changedScreens(draft, live).filter((screen) => screen !== 'login') : [];
   });
   readonly audience = computed(() => SCREEN_AUDIENCE[this.screen()]);
-  readonly previewSrc = computed(() =>
-    this.sanitizer.bypassSecurityTrustResourceUrl(`${STUDIO_PREVIEW_PATH}${this.screen()}`),
-  );
+  readonly previewSrc = computed(() => {
+    // An admin has no cabinet of their own, so the preview is told which colour to use.
+    const color = this.adminCabinet()?.primaryColor;
+    const query = new URLSearchParams();
+    if (color) query.set('color', color);
+    if (this.screen() === 'client' && this.cabinetId) {
+      query.set('cabinetId', String(this.cabinetId));
+      query.set('name', this.cabinetName());
+    }
+    const suffix = query.size ? `?${query}` : '';
+    return this.sanitizer.bypassSecurityTrustResourceUrl(`${STUDIO_PREVIEW_PATH}${this.screen()}${suffix}`);
+  });
+  readonly canPublish = computed(() => this.status() === 'saved' && !this.publishing() && this.changed().includes(this.screen()));
   readonly frameSize = computed(() => DEVICES[this.device()]);
   readonly scale = computed(() => {
     const available = this.stageWidth() - 32;
@@ -228,7 +264,6 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
     const states = layout[list];
     if (!states.length) return null;
     const labels = list === 'nav' ? NAV_LABELS[screen] : STAT_LABELS;
-    const visibleCount = states.filter((item) => item.visible).length;
     return {
       list,
       title: list === 'nav' ? 'Entrées du menu' : 'Cartes chiffrées',
@@ -238,9 +273,8 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
           : 'Ordre des cartes au-dessus des pages (la page d’accueil affiche déjà les siennes).',
       entries: states.map((item, index) => ({
         id: item.id,
-        label: labels[item.id] ?? item.id,
+        label: layout.texts[`${list}:${item.id}`] ?? labels[item.id] ?? item.id,
         visible: item.visible,
-        canHide: !(list === 'nav' && item.visible && visibleCount === 1),
         canUp: index > 0,
         canDown: index < states.length - 1,
         index,
@@ -248,7 +282,6 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
     };
   });
 
-  readonly showsPhoto = computed(() => this.screen() === 'login' && this.selected() === 'photo');
   readonly accent = computed(() => this.layout()?.accent ?? null);
   readonly customAccentProblem = computed(() => {
     const value = this.customAccent().trim();
@@ -276,18 +309,23 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
   });
 
   constructor() {
-    // Keeps the preview frame in step with the draft, the selection and the photo.
+    // Keeps the preview frame in step with the draft and selection.
     effect(() => {
       const layout = this.layout();
       const selected = this.selected();
-      const photoUrls = this.photoUrls();
       if (!layout || !this.frameReady()) return;
+      if (this.screen() === 'client') {
+        for (const part of Object.values(layout.elements ?? {})) {
+          if (part.imageId) this.loadImage(part.imageId);
+        }
+      }
       const state: StudioPreviewState = {
         type: 'studio:state',
         screen: this.screen(),
         layout,
-        photoUrl: layout.photoId != null ? (photoUrls[layout.photoId] ?? null) : null,
         selected,
+        device: this.device(),
+        images: this.screen() === 'client' ? this.imageUrls() : undefined,
         movable: this.areas().flatMap((area) => area.blocks.filter((block) => block.movable).map((block) => block.id)),
         limits: Object.fromEntries((this.registry()[this.screen()]?.texts ?? []).map((text) => [text.key, text.maxLength])),
       };
@@ -306,15 +344,28 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    const requested = this.route.snapshot.queryParamMap.get('screen') as InterfaceScreen | null;
-    if (requested && INTERFACE_SCREENS.includes(requested)) this.screen.set(requested);
+    const requested = this.route.snapshot.queryParamMap.get('screen');
+    if (requested === 'doctor' || requested === 'secretaire' || requested === 'client') this.screen.set(requested);
     if (!this.browser) return;
     window.addEventListener('message', this.onFrameMessage);
+    if (this.adminCabinetId) {
+      this.api.useCabinet(this.adminCabinetId);
+      this.cabinets.list().subscribe({
+        next: (cabinets) => {
+          const cabinet = cabinets.find((candidate) => candidate.id === this.adminCabinetId) ?? null;
+          if (cabinet?.primaryColor || (cabinet && this.screen() === 'client')) this.frameReady.set(false);
+          this.adminCabinet.set(cabinet);
+        },
+        error: () => undefined,
+      });
+    }
     this.load();
   }
 
   ngOnDestroy(): void {
     if (!this.browser) return;
+    this.destroyed = true;
+    Object.values(this.imageUrls()).forEach((url) => URL.revokeObjectURL(url));
     window.removeEventListener('message', this.onFrameMessage);
     this.resizeObserver?.disconnect();
     // Leaving the studio sends the last changes right away instead of waiting for the timer.
@@ -322,7 +373,6 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
       clearTimeout(this.saveTimer);
       this.save();
     }
-    Object.values(this.photoUrls()).forEach((url) => URL.revokeObjectURL(url));
   }
 
   load(): void {
@@ -340,9 +390,6 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
         this.syncHistoryFlags();
         this.status.set('saved');
         this.statusMessage.set('');
-        for (const layout of [state.draft.login, state.live.login]) {
-          if (layout.photoId != null) this.rememberPhoto(layout.photoId);
-        }
       },
       error: (error: HttpErrorResponse) => {
         this.status.set('error');
@@ -351,22 +398,44 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Puts the current screen of the saved draft online. */
+  publish(): void {
+    const screen = this.screen();
+    if (!this.canPublish()) return;
+    if (!confirm(`Publier « ${SCREEN_NAMES[screen]} » ? ${SCREEN_AUDIENCE[screen]} verront ces changements.`)) return;
+    this.publishing.set(true);
+    this.statusMessage.set('');
+    this.api.publish([screen]).subscribe({
+      next: (state) => {
+        this.publishing.set(false);
+        this.live.set(state.live);
+        this.liveVersion.set(state.liveVersion);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.publishing.set(false);
+        alert(this.errorMessage(error, "La publication n'a pas abouti."));
+      },
+    });
+  }
+
   // ------------------------------------------------------------------ navigation
 
-  pickScreen(screen: InterfaceScreen): void {
+  pickScreen(screen: Exclude<InterfaceScreen, 'login'>): void {
     if (screen === this.screen()) return;
     this.frameReady.set(false);
     this.screen.set(screen);
     this.selected.set(null);
+    this.selectedPart.set(null);
     this.customAccent.set('');
     void this.router.navigate([], { queryParams: { screen }, replaceUrl: true });
   }
 
   select(block: string | null): void {
+    this.selectedPart.set(null);
     this.selected.set(block);
   }
 
-  isChanged(screen: InterfaceScreen): boolean {
+  isChanged(screen: typeof WORKSPACE_SCREENS[number]): boolean {
     return this.changed().includes(screen);
   }
 
@@ -391,7 +460,76 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
   }
 
   toggleItem(list: ItemList, id: string, visible: boolean): void {
-    this.edit((layout) => ({ ...layout, [list]: setItemVisible(layout[list], id, visible, list === 'nav') }));
+    this.edit((layout) => ({ ...layout, [list]: setItemVisible(layout[list], id, visible) }));
+  }
+
+  setPartText(id: string, text: string): void {
+    const value = [...text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').trim()]
+      .slice(0, STUDIO_ELEMENT_TEXT_LIMIT).join('');
+    this.updatePart(id, (part) => ({ ...part, text: value || undefined }), `part-text:${id}`);
+  }
+
+  setPartHidden(id: string, hidden: boolean): void {
+    this.updatePart(id, (part) => ({ ...part, hidden }));
+  }
+
+  resetPartPosition(id: string): void {
+    this.updatePart(id, (part) => {
+      const positions = { ...part.positions };
+      delete positions[this.device()];
+      return { ...part, positions };
+    });
+  }
+
+  resetPartImage(id: string): void {
+    this.updatePart(id, (part) => ({ ...part, imageId: undefined }));
+  }
+
+  uploadPartImage(id: string, input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.screen() !== 'client' || this.uploadingImage()) return;
+    this.imageError.set('');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      this.imageError.set('Choisissez une image JPEG, PNG ou WebP de 2 Mo maximum.');
+      return;
+    }
+    this.uploadingImage.set(true);
+    this.api.uploadImage(file).subscribe({
+      next: ({ id: imageId }) => {
+        this.uploadingImage.set(false);
+        if (this.destroyed) return;
+        this.imageUrls.update((urls) => ({ ...urls, [imageId]: URL.createObjectURL(file) }));
+        this.requestedImages.add(imageId);
+        this.updatePart(id, (part) => ({ ...part, imageId }), '', 'client');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.uploadingImage.set(false);
+        this.imageError.set(this.errorMessage(error, "L’image n’a pas pu être ajoutée."));
+      },
+    });
+  }
+
+  private loadImage(imageId: number): void {
+    if (this.requestedImages.has(imageId)) return;
+    this.requestedImages.add(imageId);
+    this.api.image(imageId).subscribe({
+      next: (image) => {
+        if (!this.destroyed) this.imageUrls.update((urls) => ({ ...urls, [imageId]: URL.createObjectURL(image) }));
+      },
+      error: () => this.imageError.set("Une image du brouillon n’a pas pu être chargée."),
+    });
+  }
+
+  private updatePart(id: string, update: (current: ElementLayout) => ElementLayout, mergeKey = '', screen = this.screen()): void {
+    if (!STUDIO_ELEMENT_ID.test(id)) return;
+    this.edit((layout) => {
+      const elements = { ...layout.elements };
+      const next = update(elements[id] ?? {});
+      if (next.hidden || next.text || next.imageId || Object.keys(next.positions ?? {}).length) elements[id] = next;
+      else delete elements[id];
+      return { ...layout, elements };
+    }, mergeKey, screen);
   }
 
   moveItemTo(list: ItemList, id: string, toIndex: number): void {
@@ -415,42 +553,10 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
     this.edit((layout) => ({ ...layout, dividers }));
   }
 
-  setPhoto(id: number | null): void {
-    this.edit((layout) => (layout.photoId === id ? layout : { ...layout, photoId: id }));
-  }
-
   resetScreen(): void {
     const screen = this.screen();
     if (!confirm(`Rétablir « ${SCREEN_NAMES[screen]} » tel qu'à l'origine ? Vous pourrez annuler.`)) return;
     this.edit(() => defaultLayout(screen));
-  }
-
-  uploadPhoto(input: HTMLInputElement): void {
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    this.photoError.set('');
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      this.photoError.set('Choisissez une image JPG, PNG ou WebP.');
-      return;
-    }
-    if (file.size > MAX_PHOTO_BYTES) {
-      this.photoError.set('Cette image dépasse 2 Mo.');
-      return;
-    }
-    this.uploading.set(true);
-    this.api.uploadImage(file).subscribe({
-      next: ({ id }) => {
-        this.uploading.set(false);
-        this.photoUrls.update((urls) => ({ ...urls, [id]: URL.createObjectURL(file) }));
-        this.photoIds.update((ids) => (ids.includes(id) ? ids : [...ids, id]));
-        this.setPhoto(id);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.uploading.set(false);
-        this.photoError.set(this.errorMessage(error, "La photo n'a pas pu être envoyée."));
-      },
-    });
   }
 
   undo(): void {
@@ -523,9 +629,31 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
     const frameWindow = this.frame()?.nativeElement.contentWindow;
     if (event.origin !== window.location.origin || !frameWindow || event.source !== frameWindow) return;
     if (event.data?.type === 'studio:ready') this.frameReady.set(true);
-    else if (event.data?.type === 'studio:select') this.selected.set(event.data.block);
+    else if (event.data?.type === 'studio:part-select' && STUDIO_ELEMENT_ID.test(event.data.id)) {
+      this.selectedPart.set(event.data);
+      this.imageError.set('');
+      this.settings()?.nativeElement.showPopover();
+    }
+    else if (event.data?.type === 'studio:part-move' && event.data.screen === this.screen()) {
+      const { id, position, device } = event.data;
+      if (device !== this.device() || ![position.x, position.y, position.width].every(Number.isFinite)) return;
+      this.updatePart(id, (part) => ({ ...part, positions: { ...part.positions, [device]: position } }));
+    }
+    else if (event.data?.type === 'studio:part-change' && event.data.screen === this.screen()) {
+      if (typeof event.data.text === 'string') this.setPartText(event.data.id, event.data.text);
+      if (typeof event.data.hidden === 'boolean') this.setPartHidden(event.data.id, event.data.hidden);
+    }
+    else if (event.data?.type === 'studio:select') {
+      this.selected.set(event.data.block);
+      if (event.data.settings) {
+        this.selectedPart.set(null);
+        this.settings()?.nativeElement.showPopover();
+      }
+    }
     // A text still being typed when another screen is picked belongs to the screen it was typed on.
-    else if (event.data?.type === 'studio:text') this.setText(event.data.key, event.data.value, event.data.screen);
+    else if (event.data?.type === 'studio:text' && event.data.screen !== 'login') {
+      this.setText(event.data.key, event.data.value, event.data.screen);
+    }
     else if (event.data?.type === 'studio:move') this.moveFromPreview(event.data);
     else if (event.data?.type === 'studio:history') event.data.redo ? this.redo() : this.undo();
   };
@@ -569,7 +697,7 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
   /** Puts a layout from the history back, showing the screen it changes. */
   private restore(layout: InterfaceLayout, current: InterfaceLayout): void {
     this.lastEdit = { key: '', at: 0 };
-    const touched = changedScreens(layout, current);
+    const touched = changedScreens(layout, current).filter((screen) => screen !== 'login');
     if (touched.length && !touched.includes(this.screen())) this.pickScreen(touched[0]);
     this.draft.set(layout);
     this.syncHistoryFlags();
@@ -627,20 +755,14 @@ export class InterfaceStudioComponent implements OnInit, OnDestroy {
     });
   }
 
-  private rememberPhoto(id: number): void {
-    this.photoIds.update((ids) => (ids.includes(id) ? ids : [...ids, id]));
-    if (this.photoUrls()[id]) return;
-    this.api.imageUrl(id).subscribe({
-      next: (url) => this.photoUrls.update((urls) => ({ ...urls, [id]: url })),
-      error: () => undefined,
-    });
-  }
-
   private errorMessage(error: HttpErrorResponse, fallback: string): string {
     const messages = error.error?.messages;
     if (Array.isArray(messages) && messages.length) return messages.join(' ');
     if (error.status === 0) return 'Le serveur est injoignable.';
-    if (error.status === 403) return 'Seul le responsable du cabinet peut modifier son interface.';
+    if (error.status === 404) return `${fallback} Le serveur ne connaît pas cette adresse : redémarrez-le.`;
+    if (error.status >= 500) return `${fallback} Erreur du serveur (${error.status}) : son journal en donne la cause.`;
+    if (error.status === 400) return `${fallback} Le serveur a refusé le brouillon (400).`;
+    if (error.status === 403) return "Vous n'avez pas le droit de modifier cette interface.";
     return fallback;
   }
 }

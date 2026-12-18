@@ -14,6 +14,8 @@ import java.util.function.LongPredicate;
 import org.junit.jupiter.api.Test;
 
 import com.example.demo.dto.InterfaceDto.BlockState;
+import com.example.demo.dto.InterfaceDto.ElementLayout;
+import com.example.demo.dto.InterfaceDto.ElementPosition;
 import com.example.demo.dto.InterfaceDto.ItemState;
 import com.example.demo.dto.InterfaceDto.Layout;
 import com.example.demo.dto.InterfaceDto.ScreenLayout;
@@ -93,12 +95,41 @@ class InterfaceLayoutsTests {
     }
 
     @Test
-    void theMenuKeepsAtLeastOneEntry() {
+    void theWholeWorkspaceMenuCanBeHidden() {
         ScreenLayout base = InterfaceLayouts.defaults(Screen.DOCTOR);
         List<ItemState> hidden = base.nav().stream().map(item -> new ItemState(item.id(), false)).toList();
         ScreenLayout layout = new ScreenLayout(base.blocks(), base.texts(), hidden, base.stats(), null, false, null);
 
-        assertThrows(IllegalArgumentException.class, () -> InterfaceLayouts.normalize(Screen.DOCTOR, layout, NO_PHOTOS));
+        assertEquals(hidden, InterfaceLayouts.normalize(Screen.DOCTOR, layout, NO_PHOTOS).nav());
+        assertEquals(hidden, InterfaceLayouts.repair(Screen.DOCTOR, layout).nav());
+    }
+
+    @Test
+    void perDevicePlacementsAndRemovedElementsSurviveNormalizationAndReload() {
+        ScreenLayout base = InterfaceLayouts.defaults(Screen.DOCTOR);
+        Map<String, ElementLayout> elements = Map.of(
+                "profile-name", new ElementLayout(true, "Care team", Map.of()),
+                "search-field", new ElementLayout(false, "Find a visit",
+                        Map.of("desktop", new ElementPosition(41.5, 73, 320))));
+        ScreenLayout layout = new ScreenLayout(base.blocks(), base.texts(), base.nav(), base.stats(),
+                null, false, null, elements);
+        ScreenLayout saved = InterfaceLayouts.normalize(Screen.DOCTOR, layout, NO_PHOTOS);
+
+        assertEquals(elements, saved.elements());
+        assertEquals(elements, InterfaceLayouts.repair(Screen.DOCTOR, saved).elements());
+    }
+
+    @Test
+    void publicPagePhotosMustBelongToTheCabinetAndKeepTheirDocumentPosition() {
+        ScreenLayout base = InterfaceLayouts.defaults(Screen.CLIENT);
+        Map<String, ElementLayout> elements = Map.of("hero-photo", new ElementLayout(false, "Consultation",
+                Map.of("desktop", new ElementPosition(10, 60, 320, 1150.0)), 15L));
+        ScreenLayout layout = new ScreenLayout(base.blocks(), base.texts(), base.nav(), base.stats(),
+                null, false, null, elements);
+
+        assertThrows(IllegalArgumentException.class, () -> InterfaceLayouts.normalize(Screen.CLIENT, layout, NO_PHOTOS));
+        assertEquals(elements, InterfaceLayouts.normalize(Screen.CLIENT, layout, id -> id == 15L).elements());
+        assertEquals(elements, InterfaceLayouts.repair(Screen.CLIENT, layout).elements());
     }
 
     @Test
@@ -166,7 +197,7 @@ class InterfaceLayoutsTests {
         List<String> ids = repaired.blocks().stream().map(BlockState::id).toList();
         assertEquals(List.of("stats", "brief", "header", "brand", "nav", "owner", "banner"), ids);
         assertFalse(repaired.blocks().get(0).visible());
-        assertTrue(repaired.blocks().get(2).visible(), "the page title is locked, so it is shown again");
+        assertFalse(repaired.blocks().get(2).visible(), "a removed page title stays removed");
         assertEquals(Map.of("title", "Mon cabinet"), repaired.texts());
         assertEquals("messages", repaired.nav().get(0).id());
         assertEquals(InterfaceRegistry.of(Screen.DOCTOR).nav().size(), repaired.nav().size());

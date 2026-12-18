@@ -1,0 +1,137 @@
+<div class="admin-shell">
+  <header class="admin-topbar">
+    <div class="brand">
+      <a class="back" routerLink="/admin" aria-label="Back to all cabinets" title="Back to all cabinets">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
+      </a>
+      <div>
+        <p class="eyebrow">Cabinet</p>
+        <h1>{{ cabinet()?.name ?? '…' }}</h1>
+      </div>
+    </div>
+    <div class="topbar-actions" *ngIf="cabinet() as current">
+      <span class="status" [class.on]="current.active">{{ current.active ? 'Active' : 'Disabled' }}</span>
+      <button class="ghost-button" type="button" [class.danger]="current.active" [disabled]="saving()" (click)="toggleActive(current)">
+        {{ current.active ? 'Disable' : 'Enable' }}
+      </button>
+    </div>
+  </header>
+
+  <main class="admin-content wide">
+    <p class="empty" *ngIf="loading()">Loading cabinet…</p>
+    <p class="empty" *ngIf="!loading() && !cabinet() && !error()">This cabinet does not exist.</p>
+    <p class="form-error" *ngIf="error()" role="alert">{{ error() }}</p>
+
+    <ng-container *ngIf="cabinet() as current">
+      <nav class="tabs" aria-label="Cabinet sections">
+        <button type="button" *ngFor="let item of tabs" [class.active]="tab() === item.id" [attr.aria-current]="tab() === item.id ? 'page' : null" (click)="pickTab(item.id)">
+          {{ item.label }}
+        </button>
+      </nav>
+
+      <section class="card invitation" *ngIf="invitation() as link">
+        <app-invitation-link [invitation]="link" />
+        <button class="ghost-button" type="button" (click)="invitation.set(null)">Done</button>
+      </section>
+
+      <ng-container *ngIf="tab() === 'details'">
+        <section class="stat-strip" aria-label="Cabinet figures">
+          <article><small>Doctors</small><strong>{{ current.stats.doctors }}</strong></article>
+          <article><small>Secretaries</small><strong>{{ current.stats.secretaries }}</strong></article>
+          <article><small>Patients</small><strong>{{ current.stats.patients }}</strong></article>
+          <article><small>Appointments</small><strong>{{ current.stats.appointments }}</strong></article>
+          <article><small>Treatments</small><strong>{{ current.stats.treatments }}</strong></article>
+        </section>
+
+        <form class="card details" (submit)="$event.preventDefault(); saveDetails()">
+          <label>Cabinet name<input name="name" [(ngModel)]="form.name" autocomplete="off" required /></label>
+          <label>Code<input name="code" [(ngModel)]="form.code" autocomplete="off" required /></label>
+          <label>Phone<input name="phone" [(ngModel)]="form.phoneNumber" autocomplete="off" /></label>
+          <label>Email<input name="email" type="email" [(ngModel)]="form.email" autocomplete="off" /></label>
+          <label class="full">Address<input name="address" [(ngModel)]="form.address" autocomplete="off" /></label>
+          <div class="form-actions full">
+            <button class="primary-button" type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save changes' }}</button>
+          </div>
+        </form>
+
+        <section class="card row-between" *ngIf="isEmpty(current)">
+          <div>
+            <h2>Delete cabinet</h2>
+            <p class="hint">Possible only while the cabinet is empty.</p>
+          </div>
+          <button class="ghost-button danger" type="button" [disabled]="saving()" (click)="deleteCabinet(current)">Delete</button>
+        </section>
+      </ng-container>
+
+      <ng-container *ngIf="tab() === 'team'">
+        <section class="card">
+          <div class="row-between">
+            <div>
+              <h2>Manager</h2>
+              <p class="hint">{{ current.manager ? current.manager.fullName + ' (' + current.manager.username + ')' : 'This cabinet has no manager.' }}</p>
+            </div>
+            <button class="ghost-button" type="button" *ngIf="!replacingManager()" (click)="replacingManager.set(true)">
+              {{ current.manager ? 'Replace manager' : 'Set manager' }}
+            </button>
+          </div>
+          <form class="details" *ngIf="replacingManager()" (submit)="$event.preventDefault(); replaceManager()">
+            <p class="hint full" *ngIf="current.manager">{{ current.manager.fullName }} will be deactivated. A cabinet has exactly one manager.</p>
+            <label>Manager full name<input name="managerName" [(ngModel)]="manager.fullName" autocomplete="off" required /></label>
+            <label>Manager username<input name="managerUsername" [(ngModel)]="manager.username" autocomplete="off" required /></label>
+            <div class="form-actions full">
+              <button class="ghost-button" type="button" (click)="replacingManager.set(false)">Cancel</button>
+              <button class="primary-button" type="submit" [disabled]="saving()">Appoint manager</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="row-between">
+            <div>
+              <h2>Team</h2>
+              <p class="hint">“Reset password” creates a one-time link where the person chooses a new password.</p>
+            </div>
+            <a class="ghost-button" routerLink="/admin" [queryParams]="{ tab: 'accounts', cabinet: current.id }">Add or edit accounts</a>
+          </div>
+          <p class="empty" *ngIf="!members().length">No account in this cabinet yet.</p>
+          <ul class="member-list">
+            <li *ngFor="let user of members()">
+              <span class="avatar small">{{ user.fullName.charAt(0).toUpperCase() }}</span>
+              <div class="member-name">
+                <strong>{{ user.fullName }}</strong>
+                <small class="mono">{{ user.username }}</small>
+              </div>
+              <span class="role-badge" [attr.data-role]="user.role">{{ roleLabels[user.role] }}</span>
+              <span class="status" [class.on]="user.active && !user.locked">{{ !user.active ? 'Inactive' : user.locked ? 'Locked' : user.invitationPending ? 'Invited' : 'Active' }}</span>
+              <div class="row-actions">
+                <button class="ghost-button" type="button" *ngIf="user.locked" [disabled]="saving()" (click)="unlock(user)">Unlock</button>
+                <button class="ghost-button" type="button" [disabled]="saving() || !user.active" (click)="resetPassword(user)">Reset password</button>
+                <button class="ghost-button" type="button" [class.danger]="user.active" [disabled]="saving()" (click)="toggleUser(user)">
+                  {{ user.active ? 'Deactivate' : 'Activate' }}
+                </button>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </ng-container>
+
+      <section class="card identity" *ngIf="tab() === 'identity'">
+        <app-branding-editor [cabinetId]="current.id" />
+      </section>
+
+      <ng-container *ngIf="tab() === 'screens'">
+        <p class="hint">
+          Open a workspace to edit its text and drag items directly in the preview. The sign-in page is shared by all clinics.
+          Changes stay a draft until you press Publish.
+        </p>
+        <section class="screen-grid">
+          <a class="card screen" *ngFor="let screen of screens" [routerLink]="['/admin/cabinets', current.id, 'studio']" [queryParams]="{ screen: screen.id }">
+            <h2>{{ screen.name }}</h2>
+            <p class="hint">{{ screen.text }}</p>
+            <strong>Open editor →</strong>
+          </a>
+        </section>
+      </ng-container>
+    </ng-container>
+  </main>
+</div>

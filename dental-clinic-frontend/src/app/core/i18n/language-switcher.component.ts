@@ -1,23 +1,28 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { AppLanguageService } from './app-language.service';
 import { AppLanguage } from './translations';
+import { WorkspaceElementDirective } from '../interface/workspace-element.directive';
+import { WorkspaceInterfaceService } from '../interface/workspace-interface.service';
 
 @Component({
   selector: 'app-language-switcher',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, WorkspaceElementDirective],
   template: `
     <div class="language-switcher" role="group" aria-label="Interface language" data-no-translate>
       <button
         *ngFor="let language of languageService.languages"
         type="button"
+        [studioPart]="workspaceEditing() ? 'language-' + language.code : ''"
+        [studioPartValue]="workspaceEditing() ? language.shortLabel : null"
+        [studioPartInline]="workspaceEditing()"
         [class.active]="language.code === languageService.currentLanguage"
         [attr.aria-pressed]="language.code === languageService.currentLanguage"
         [attr.aria-label]="language.label"
         [title]="language.label"
         (click)="select(language.code)">
-        {{ language.shortLabel }}
+        {{ workspaceEditing() ? iface.elementText('language-' + language.code, language.shortLabel) : language.shortLabel }}
       </button>
     </div>
   `,
@@ -60,6 +65,8 @@ import { AppLanguage } from './translations';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LanguageSwitcherComponent {
+  readonly workspaceEditing = input(false);
+  readonly iface = inject(WorkspaceInterfaceService);
   readonly languageService = inject(AppLanguageService);
 
   select(language: AppLanguage): void {

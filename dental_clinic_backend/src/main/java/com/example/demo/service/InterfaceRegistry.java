@@ -16,7 +16,7 @@ public final class InterfaceRegistry {
     private InterfaceRegistry() {}
 
     public enum Screen {
-        LOGIN("login"), DOCTOR("doctor"), SECRETAIRE("secretaire");
+        LOGIN("login"), DOCTOR("doctor"), SECRETAIRE("secretaire"), CLIENT("client");
 
         private final String key;
 
@@ -52,6 +52,13 @@ public final class InterfaceRegistry {
 
     public record ScreenDef(String screen, List<Block> blocks, List<Text> texts, List<String> nav,
             List<String> stats, boolean hasPhoto) {
+        public ScreenDef {
+            texts = java.util.stream.Stream.concat(texts.stream(), java.util.stream.Stream.concat(
+                    nav.stream().map(id -> new Text("nav:" + id, 48, false)),
+                    stats.stream().map(id -> new Text("stats:" + id, 56, false))))
+                    .toList();
+        }
+
         public Optional<Text> text(String key) {
             return texts.stream().filter(text -> text.key().equals(key)).findFirst();
         }
@@ -85,8 +92,8 @@ public final class InterfaceRegistry {
     // the page content.
     private static final ScreenDef DOCTOR = new ScreenDef("doctor",
             List.of(
-                    new Block("brand", "fixed", true, true, true),
-                    new Block("header", "fixed", true, true, true),
+                    new Block("brand", "fixed", false, true, true),
+                    new Block("header", "fixed", false, true, true),
                     new Block("brief", "side", false, false, true),
                     new Block("nav", "side", false, false, true),
                     new Block("owner", "side", false, false, true),
@@ -106,8 +113,8 @@ public final class InterfaceRegistry {
 
     private static final ScreenDef SECRETAIRE = new ScreenDef("secretaire",
             List.of(
-                    new Block("brand", "fixed", true, true, true),
-                    new Block("header", "fixed", true, true, true),
+                    new Block("brand", "fixed", false, true, true),
+                    new Block("header", "fixed", false, true, true),
                     new Block("brief", "side", false, false, true),
                     new Block("nav", "side", false, false, true),
                     new Block("workspace", "side", false, false, true),
@@ -124,15 +131,28 @@ public final class InterfaceRegistry {
             List.of(),
             false);
 
+    private static final ScreenDef CLIENT = new ScreenDef("client",
+            List.of(
+                    new Block("hero", "page", false, false, true),
+                    new Block("services", "page", false, false, true),
+                    new Block("gallery", "page", false, false, true),
+                    new Block("pricing", "page", false, false, true),
+                    new Block("about", "page", false, false, true),
+                    new Block("testimonials", "page", false, false, false),
+                    new Block("faq", "page", false, false, true),
+                    new Block("contact", "page", false, false, true)),
+            List.of(), List.of(), List.of(), false);
+
     public static ScreenDef of(Screen screen) {
         return switch (screen) {
             case LOGIN -> LOGIN;
             case DOCTOR -> DOCTOR;
             case SECRETAIRE -> SECRETAIRE;
+            case CLIENT -> CLIENT;
         };
     }
 
     public static List<ScreenDef> all() {
-        return List.of(LOGIN, DOCTOR, SECRETAIRE);
+        return List.of(DOCTOR, SECRETAIRE, CLIENT);
     }
 }

@@ -1,6 +1,8 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
+import { AppLanguageService } from '../i18n/app-language.service';
 import { isPlatformBrowser } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionService } from '../auth/session.service';
 import { CabinetThemeService } from '../theme/cabinet-theme.service';
 import { StudioPreviewService } from './studio-preview.service';
@@ -9,6 +11,7 @@ import {
   ItemState,
   PublishedInterface,
   ScreenLayout,
+  WorkspaceDevice,
   arrangeItems,
   defaultLayout,
   isBlockVisible,
@@ -27,6 +30,8 @@ export class WorkspaceInterfaceService {
   private readonly cabinetTheme = inject(CabinetThemeService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly preview = inject(StudioPreviewService);
+  private readonly viewport = signal<WorkspaceDevice>('desktop');
+  readonly device = this.viewport.asReadonly();
 
   private readonly screenSignal = signal<InterfaceScreen>('doctor');
   private readonly published = signal<PublishedInterface | null>(null);
@@ -46,12 +51,33 @@ export class WorkspaceInterfaceService {
   readonly previewing = computed(() => this.preview.active());
 
   constructor() {
-    this.session.currentUser$.subscribe((user) => {
+    // Page texts rewritten for this cabinet (any text of any page, keyed by its original wording).
+    const language = inject(AppLanguageService);
+    effect(() => {
+      const texts: Record<string, string> = {};
+      for (const [id, element] of Object.entries(this.layout().elements ?? {})) {
+        if (id.startsWith('txt-') && element.text) texts[id] = element.text;
+      }
+      language.setCabinetTexts(texts);
+    });
+    if (isPlatformBrowser(this.platformId)) {
+      const resize = () => this.viewport.set(window.innerWidth <= 600 ? 'phone' : window.innerWidth <= 900 ? 'tablet' : 'desktop');
+      resize();
+      window.addEventListener('resize', resize);
+      inject(DestroyRef).onDestroy(() => window.removeEventListener('resize', resize));
+    }
+    this.session.currentUser$.pipe(takeUntilDestroyed()).subscribe((user) => {
+      if (this.screenSignal() === 'client') return;
       if (user?.id === this.loadedFor) return;
       this.loadedFor = null;
       this.published.set(null);
       this.cabinetTheme.setAccentOverride(null);
     });
+  }
+
+  useClientLayout(layout: PublishedInterface | null): void {
+    this.screenSignal.set('client');
+    this.published.set(layout);
   }
 
   /** Called by a workspace shell; fetches the layout once per signed-in user. */
@@ -74,8 +100,12 @@ export class WorkspaceInterfaceService {
   }
 
   /** The manager's wording for a text, or the app's own wording. */
-  text(key: string): string {
-    return layoutText(this.screenSignal(), this.layout(), key);
+  text(key: string, fallback?: string): string {
+    return this.layout().texts[key] ?? fallback ?? layoutText(this.screenSignal(), this.layout(), key);
+  }
+
+  elementText(id: string, fallback: string): string {
+    return this.layout().elements?.[id]?.text ?? fallback;
   }
 
   /** True when the manager wrote this text: the app's translation must leave it as written. */

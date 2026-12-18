@@ -1,3 +1,4 @@
+import { WorkspaceElementDirective } from '../core/interface/workspace-element.directive';
 import { CommonModule, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, PLATFORM_ID, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -27,7 +28,7 @@ import { TreatmentService } from './services/treatment.service';
 @Component({
   selector: 'app-doctor',
   standalone: true,
-  imports: [CommonModule, NgTemplateOutlet, FormsModule, RouterLink, RouterOutlet, NavItemComponent, ClinicIconComponent, LanguageSwitcherComponent],
+  imports: [CommonModule, NgTemplateOutlet, FormsModule, RouterLink, RouterOutlet, NavItemComponent, ClinicIconComponent, LanguageSwitcherComponent, WorkspaceElementDirective],
   templateUrl: './doctor.html',
   styleUrl: './doctor.css',
 })
@@ -222,6 +223,7 @@ export class Doctor implements OnInit, OnDestroy {
     this.notificationsOpen = !this.notificationsOpen;
     if (this.notificationsOpen) {
       this.searchOpen = false;
+      if (this.iface.previewing()) return;
       this.loadMessageNotifications();
       this.loadStaffActions();
     }

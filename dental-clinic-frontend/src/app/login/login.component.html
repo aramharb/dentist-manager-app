@@ -1,53 +1,11 @@
-﻿<main class="stage" [class.iface-dividers]="layout().dividers">
-  <section class="panel-left" #intro (pointermove)="moveGlow($event, intro)">
-    <div class="rings" aria-hidden="true"></div>
-
-    @for (block of leftBlocks(); track block) {
-      @switch (block) {
-        @case ('brand') {
-          <div class="brandmark" data-studio-block="brand">
-            <span class="brand-icon" aria-hidden="true"></span>
-            <span data-studio-text="brandName" [attr.data-no-translate]="noTranslate('brandName')">{{ text('brandName') }}</span>
-          </div>
-        }
-        @case ('welcome') {
-          <div class="left-copy" data-studio-block="welcome">
-            <h2 data-studio-text="welcomeTitle" [attr.data-no-translate]="noTranslate('welcomeTitle')">{{ text('welcomeTitle') }}</h2>
-            <p data-studio-text="welcomeText" [attr.data-no-translate]="noTranslate('welcomeText')">{{ text('welcomeText') }}</p>
-
-            <div class="workspace-features">
-              <div class="feature-options" role="group" aria-label="Explore the workspace">
-                @for (feature of features; track feature.name) {
-                  <button type="button" [attr.aria-pressed]="selectedFeature() === feature"
-                    (click)="selectedFeature.set(feature)">{{ feature.name }}</button>
-                }
-              </div>
-              <div class="feature-description" aria-live="polite">
-                @for (feature of [selectedFeature()]; track feature.name) {
-                  <p>{{ feature.description }}</p>
-                }
-              </div>
-            </div>
-          </div>
-        }
-        @case ('photo') {
-          @if (photoUrl(); as photo) {
-            <div class="clinic-photo" data-studio-block="photo">
-              <img [src]="photo" [alt]="text('photoAlt')" />
-            </div>
-          }
-        }
-      }
-    }
-  </section>
-
+<main class="stage">
   <section class="panel-right" aria-labelledby="login-title">
     <div class="login-language"><app-language-switcher /></div>
-    <div class="card" data-studio-block="form" [class.shake]="shakeCard"
+    <div class="card" [class.shake]="shakeCard"
       (animationend)="$event.target === $event.currentTarget && (shakeCard = false)">
       <header class="card-header">
-        <h1 id="login-title" data-studio-text="formTitle" [attr.data-no-translate]="noTranslate('formTitle')">{{ text('formTitle') }}</h1>
-        <p data-studio-text="formSubtitle" [attr.data-no-translate]="noTranslate('formSubtitle')">{{ text('formSubtitle') }}</p>
+        <h1 id="login-title">Staff sign in</h1>
+        <p>Enter the username and password provided by your clinic.</p>
       </header>
 
       <form novalidate (ngSubmit)="login(usernameInput, passwordInput)" [attr.aria-busy]="isLoading">
@@ -99,14 +57,51 @@
         <summary>Need help signing in?</summary>
         <p>Contact your clinic administrator for a password reset link or help with your username.</p>
       </details>
-      <p class="form-footnote" data-studio-text="footnote" [attr.data-no-translate]="noTranslate('footnote')">{{ text('footnote') }}</p>
+      <div class="patient-access">
+        <p>Visiting as a patient?</p>
+        <a routerLink="/clinics">Find a clinic</a>
+        <a routerLink="/client">Open the patient portal</a>
+      </div>
+    </div>
+  </section>
 
-      @if (showsPatientLink()) {
-        <div class="patient-access" data-studio-block="patient">
-          <p>Visiting as a patient?</p>
-          <a routerLink="/client" data-studio-text="patientLink" [attr.data-no-translate]="noTranslate('patientLink')">{{ text('patientLink') }}</a>
+  <section class="panel-left" #intro (pointermove)="moveGlow($event, intro)" aria-labelledby="clinical-heading">
+    <div class="clinical-intro">
+      <div class="brandmark"><span class="brand-icon" aria-hidden="true"></span> Clinic staff portal</div>
+      <h2 id="clinical-heading">A workspace for everyday care.</h2>
+      <p>Appointments, patient records, and daily clinic operations in one place.</p>
+    </div>
+
+    <div class="gallery" #gallery aria-label="Explore the clinic workspace"
+      (keydown)="galleryKey($event, gallery)" (touchstart)="startSwipe($event)"
+      (touchend)="endSwipe($event, gallery)">
+      <div class="gallery-stage">
+        @for (scene of scenes; track scene.photo; let index = $index) {
+          <img [src]="'clinical/' + scene.photo" alt="" width="960" height="640"
+            [attr.fetchpriority]="index === 0 ? 'high' : 'low'" [class.current]="activeScene() === index" />
+        }
+      </div>
+
+      <div class="gallery-footer">
+        <div class="scene-caption" aria-live="polite">
+          @for (scene of [scenes[activeScene()]]; track scene.photo) {
+            <div><strong>{{ scene.name }}</strong><p>{{ scene.description }}</p></div>
+          }
         </div>
-      }
+        <div class="gallery-arrows">
+          <button type="button" aria-label="Previous clinic photo" (click)="changeScene(-1)"><span aria-hidden="true">‹</span></button>
+          <button type="button" aria-label="Next clinic photo" (click)="changeScene(1)"><span aria-hidden="true">›</span></button>
+        </div>
+      </div>
+
+      <div class="gallery-thumbnails" role="group" aria-label="Clinic photos">
+        @for (scene of scenes; track scene.photo; let index = $index) {
+          <button type="button" [attr.aria-pressed]="activeScene() === index" [attr.aria-label]="scene.name"
+            (click)="activeScene.set(index)">
+            <img [src]="'clinical/' + scene.photo" width="76" height="48" alt="" />
+          </button>
+        }
+      </div>
     </div>
   </section>
 </main>

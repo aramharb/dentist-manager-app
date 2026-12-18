@@ -1,3 +1,4 @@
+import { WorkspaceElementDirective } from '../core/interface/workspace-element.directive';
 import { CommonModule, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -20,7 +21,7 @@ import { StudioPreviewService } from '../core/interface/studio-preview.service';
 @Component({
   selector: 'app-secretaire',
   standalone: true,
-  imports: [CommonModule, NgTemplateOutlet, FormsModule, RouterLink, RouterOutlet, NavItemComponent, ClinicIconComponent, LanguageSwitcherComponent],
+  imports: [CommonModule, NgTemplateOutlet, FormsModule, RouterLink, RouterOutlet, NavItemComponent, ClinicIconComponent, LanguageSwitcherComponent, WorkspaceElementDirective],
   templateUrl: './secretaire.html',
   styleUrl: './secretaire.css',
 })
@@ -148,6 +149,7 @@ export class Secretaire implements OnInit, OnDestroy {
     this.notificationsOpen = !this.notificationsOpen;
     if (this.notificationsOpen) {
       this.searchOpen = false;
+      if (this.iface.previewing()) return;
       this.loadMessageNotifications();
     }
   }

@@ -9,19 +9,18 @@ describe('StudioPreviewEditing', () => {
 
   const state: StudioPreviewState = {
     type: 'studio:state',
-    screen: 'login',
-    layout: defaultLayout('login'),
-    photoUrl: null,
+    screen: 'doctor',
+    layout: defaultLayout('doctor'),
     selected: null,
-    movable: ['brand', 'welcome'],
-    limits: { welcomeTitle: 10 },
+    movable: ['brief', 'owner'],
+    limits: { ownerEyebrow: 10 },
   };
 
   beforeEach(() => {
     root = document.createElement('div');
     root.innerHTML =
-      '<div data-studio-block="brand" style="height:40px">Brand</div>' +
-      '<div data-studio-block="welcome" style="height:40px"><h2 data-studio-text="welcomeTitle">Welcome</h2></div>';
+      '<div data-studio-block="brief" style="height:40px">Brand</div>' +
+      '<div data-studio-block="owner" style="height:40px"><h2 data-studio-text="ownerEyebrow">Welcome</h2></div>';
     document.body.appendChild(root);
     sent = [];
     editing = new StudioPreviewEditing(document, (message) => sent.push(message));
@@ -44,7 +43,7 @@ describe('StudioPreviewEditing', () => {
     title().textContent = 'Bonjour';
     press('Enter');
 
-    expect(sent).toEqual([{ type: 'studio:text', screen: 'login', key: 'welcomeTitle', value: 'Bonjour' }]);
+    expect(sent).toEqual([{ type: 'studio:text', screen: 'doctor', key: 'ownerEyebrow', value: 'Bonjour' }]);
     expect(title().firstChild).toBe(node);
     expect(node.nodeValue).toBe('Welcome');
     expect(title().hasAttribute('contenteditable')).toBeFalse();
@@ -71,17 +70,17 @@ describe('StudioPreviewEditing', () => {
   });
 
   it('moves a block dragged by its handle onto another one', () => {
-    const [brand, welcome] = Array.from(root.children);
-    brand.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    const [brief, owner] = Array.from(root.children);
+    brief.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
     const handle = document.querySelector<HTMLElement>('.studio-handle.block')!;
     expect(handle.hidden).toBeFalse();
 
-    spyOn(document, 'elementsFromPoint').and.returnValue([welcome]);
+    spyOn(document, 'elementsFromPoint').and.returnValue([owner]);
     spyOn(handle, 'setPointerCapture');
     handle.dispatchEvent(new PointerEvent('pointerdown', { button: 0 }));
     handle.dispatchEvent(new PointerEvent('pointermove'));
     handle.dispatchEvent(new PointerEvent('pointerup'));
 
-    expect(sent).toEqual([{ type: 'studio:move', screen: 'login', list: 'blocks', id: 'brand', targetId: 'welcome' }]);
+    expect(sent).toEqual([{ type: 'studio:move', screen: 'doctor', list: 'blocks', id: 'brief', targetId: 'owner' }]);
   });
 });

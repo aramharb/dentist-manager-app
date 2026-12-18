@@ -2,7 +2,11 @@ package com.example.demo.controller;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -18,6 +22,29 @@ import com.example.demo.exception.ResourceNotFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** A body that is not valid JSON for the request (wrong type, null number...): say so instead of a bare 400. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnreadable(HttpMessageNotReadableException exception) {
+        log.warn("Unreadable request body: {}", exception.getMostSpecificCause().getMessage());
+        return build(HttpStatus.BAD_REQUEST, "Unreadable request", List.of("The request could not be read: "
+                + firstLine(exception.getMostSpecificCause().getMessage())));
+    }
+
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<ApiErrorResponse> handleDatabase(DataAccessException exception) {
+        log.error("Database error", exception);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Database error",
+                List.of("The database refused the change. The server log has the details."));
+    }
+
+    private static String firstLine(String message) {
+        if (message == null) return "unknown reason.";
+        String line = message.lines().findFirst().orElse(message);
+        return line.length() > 200 ? line.substring(0, 200) + "…" : line;
+    }
+
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErrorResponse> handleValidation(MethodArgumentNotValidException exception) {

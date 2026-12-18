@@ -691,8 +691,7 @@ table {
   margin: 20px 0;
 }
 
-.insights h3,
-.panel-section h3 {
+.insights h3 {
   margin: 0;
   font-size: 17px;
 }
@@ -780,22 +779,6 @@ table {
 
 .cabinet-card .row-actions {
   margin-top: auto;
-}
-
-.panel-section {
-  display: grid;
-  gap: 8px;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-}
-
-.panel-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
 }
 
 .member-list {

@@ -18,6 +18,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.example.demo.dto.InterfaceDto;
@@ -70,10 +71,36 @@ class CabinetInterfaceServiceTests {
     @Test
     void aDraftIsSavedForTheManagersOwnCabinet() {
         when(jdbc.queryForObject(contains("for update"), eq(Integer.class), eq(7L))).thenReturn(3);
+        ScreenLayout doctor = InterfaceLayouts.defaults(Screen.DOCTOR);
+        Layout draft = InterfaceLayouts.defaults()
+                .with(Screen.DOCTOR, new ScreenLayout(doctor.blocks(),
+                        Map.of("nav:clients", "Patient directory", "stats:today-visits", "Visits today"),
+                        doctor.nav(), doctor.stats(), null, false, null))
+                .with(Screen.LOGIN, new ScreenLayout(InterfaceLayouts.defaults(Screen.LOGIN).blocks(),
+                        Map.of("brandName", "Private cabinet branding"), null, null, null, false, null));
 
-        service.saveDraft(manager, new InterfaceDto.DraftRequest(3, InterfaceLayouts.defaults()));
+        service.saveDraft(manager, new InterfaceDto.DraftRequest(3, draft));
 
-        verify(jdbc).update(contains("set draft"), anyString(), eq(1L), eq(7L));
+        ArgumentCaptor<String> saved = ArgumentCaptor.forClass(String.class);
+        verify(jdbc).update(contains("set draft"), saved.capture(), eq(1L), eq(7L));
+        Layout persisted = mapper.readValue(saved.getValue(), Layout.class);
+        assertEquals(draft.doctor().texts(), persisted.doctor().texts());
+        assertEquals(InterfaceLayouts.defaults(Screen.LOGIN), persisted.login());
+    }
+
+    @Test
+    void anAdminSavesTheDraftOfTheCabinetTheyOpened() {
+        ClinicPrincipal admin = new ClinicPrincipal(9L, "admin", "admin", null);
+        when(jdbc.queryForObject(contains("for update"), eq(Integer.class), eq(5L))).thenReturn(1);
+
+        service.saveDraft(admin, 5L, new InterfaceDto.DraftRequest(1, InterfaceLayouts.defaults()));
+
+        verify(jdbc).update(contains("set draft"), anyString(), eq(9L), eq(5L));
+    }
+
+    @Test
+    void anUnknownCabinetCannotBeOpened() {
+        assertThrows(ResourceNotFoundException.class, () -> service.requireCabinet(404L));
     }
 
     @Test
@@ -113,27 +140,31 @@ class CabinetInterfaceServiceTests {
     }
 
     @Test
-    void theLoginPageOfAnInactiveOrUnknownCabinetIsNotFound() {
-        Cabinet inactive = new Cabinet();
-        inactive.setActive(false);
-        when(cabinets.findByCodeIgnoreCase("closed")).thenReturn(Optional.of(inactive));
-        when(cabinets.findByCodeIgnoreCase("nope")).thenReturn(Optional.empty());
+    void theSharedLoginCannotBePublishedFromACabinetDraft() {
+        InterfaceDto.PublishRequest request = new InterfaceDto.PublishRequest(java.util.List.of("login"), null);
 
-        assertThrows(ResourceNotFoundException.class, () -> service.forLogin("closed"));
-        assertThrows(ResourceNotFoundException.class, () -> service.forLogin("nope"));
+        assertThrows(BusinessRuleException.class, () -> service.publish(manager, request, "127.0.0.1"));
+        assertTrue(InterfaceRegistry.all().stream().noneMatch(screen -> screen.screen().equals("login")));
     }
 
     @Test
-    void theLoginPageShowsDefaultsUntilSomethingIsPublished() {
-        Cabinet cabinet = new Cabinet();
-        cabinet.setName("Sereno Dental Suite");
-        when(cabinets.findByCodeIgnoreCase("sereno")).thenReturn(Optional.of(cabinet));
+    void anActiveCabinetWithoutAPublicationShowsOnlyTheDefaultClientPage() {
+        Cabinet active = new Cabinet();
+        active.setActive(true);
+        when(cabinets.findById(7L)).thenReturn(Optional.of(active));
 
-        InterfaceDto.LoginInterface login = service.forLogin("sereno");
+        assertEquals(InterfaceLayouts.defaults(Screen.CLIENT), service.forPublicCabinet(7L).layout());
+        assertTrue(service.publicImage(7L, 99L).isEmpty());
+        verify(jdbc, never()).queryForObject(contains("draft"), eq(Integer.class), eq(7L));
+    }
 
-        assertEquals("Sereno Dental Suite", login.cabinetName());
-        assertEquals(InterfaceLayouts.defaults(Screen.LOGIN), login.layout());
-        assertTrue(!login.hasPhoto());
-        assertTrue(service.loginPhoto("sereno").isEmpty());
+    @Test
+    void anInactiveCabinetDoesNotExposeItsWorkspaceOrMedia() {
+        Cabinet inactive = new Cabinet();
+        inactive.setActive(false);
+        when(cabinets.findById(7L)).thenReturn(Optional.of(inactive));
+
+        assertThrows(ResourceNotFoundException.class, () -> service.forPublicCabinet(7L));
+        assertThrows(ResourceNotFoundException.class, () -> service.publicImage(7L, 99L));
     }
 }

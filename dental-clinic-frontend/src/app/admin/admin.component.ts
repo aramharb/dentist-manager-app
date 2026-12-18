@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { SessionLifecycleService } from '../core/auth/session-lifecycle.service';
 import { SessionService, UserRole } from '../core/auth/session.service';
@@ -9,10 +10,9 @@ import { LanguageSwitcherComponent } from '../core/i18n/language-switcher.compon
 import { NotificationService } from '../core/notifications/notification.service';
 import { ModalComponent } from '../secretaire/shared/modal/modal.component';
 import { InvitationLinkComponent } from '../shared/invitation-link/invitation-link.component';
-import { BrandingEditorComponent } from '../branding/branding-editor.component';
 import { AdminCabinetService, AdminUser, AdminUserService, Cabinet, Invitation } from './admin-user.service';
 
-type DialogMode = 'create' | 'edit' | 'cabinet-create' | 'cabinet-edit' | 'manager' | 'branding';
+type DialogMode = 'create' | 'edit' | 'cabinet-create';
 type AdminView = 'cabinets' | 'accounts';
 
 interface UserForm {
@@ -45,7 +45,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [CommonModule, FormsModule, LanguageSwitcherComponent, ModalComponent, InvitationLinkComponent, BrandingEditorComponent],
+  imports: [CommonModule, FormsModule, LanguageSwitcherComponent, ModalComponent, InvitationLinkComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })
@@ -55,6 +55,8 @@ export class AdminComponent implements OnInit {
   private readonly session = inject(SessionService);
   private readonly lifecycle = inject(SessionLifecycleService);
   private readonly notifications = inject(NotificationService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly roles = Object.entries(ROLE_LABELS) as [UserRole, string][];
   readonly roleLabels = ROLE_LABELS;
@@ -138,13 +140,14 @@ export class AdminComponent implements OnInit {
 
   dialogMode: DialogMode | null = null;
   selected: AdminUser | null = null;
-  selectedCabinet: Cabinet | null = null;
   form: UserForm = this.emptyForm();
   invitation: Invitation | null = null;
   cabinetForm: CabinetForm = this.emptyCabinetForm();
   formError = '';
 
   ngOnInit(): void {
+    const query = this.route.snapshot.queryParamMap;
+    if (query.get('tab') === 'accounts') this.showAccounts(Number(query.get('cabinet')) || null);
     this.load();
   }
 
@@ -177,25 +180,12 @@ export class AdminComponent implements OnInit {
   }
 
   openCabinetCreate(): void {
-    this.selectedCabinet = null;
     this.cabinetForm = this.emptyCabinetForm();
     this.openDialog('cabinet-create');
   }
 
-  openCabinetEdit(cabinet: Cabinet): void {
-    this.selectedCabinet = cabinet;
-    this.cabinetForm = {
-      name: cabinet.name,
-      code: cabinet.code,
-      address: cabinet.address ?? '',
-      phoneNumber: cabinet.phoneNumber ?? '',
-      email: cabinet.email ?? '',
-      active: cabinet.active,
-      copyCatalogFromCabinetId: null,
-      managerFullName: '',
-      managerUsername: '',
-    };
-    this.openDialog('cabinet-edit');
+  openCabinet(cabinet: Cabinet): void {
+    void this.router.navigate(['/admin/cabinets', cabinet.id]);
   }
 
   toggleCabinetActive(cabinet: Cabinet): void {
@@ -214,19 +204,8 @@ export class AdminComponent implements OnInit {
     );
   }
 
-  /** Only an empty cabinet can be deleted. */
-  deleteCabinet(cabinet: Cabinet): void {
-    if (typeof window !== 'undefined' && !window.confirm(`Delete the empty cabinet "${cabinet.name}"?`)) return;
-    this.save(this.cabinetApi.delete(cabinet.id), `${cabinet.name} was deleted.`);
-  }
-
   contactLine(cabinet: Cabinet): string {
     return [cabinet.address, cabinet.phoneNumber, cabinet.email].filter(Boolean).join(' · ');
-  }
-
-  isCabinetEmpty(cabinet: Cabinet): boolean {
-    const { doctors, secretaries, patients, appointments, treatments } = cabinet.stats;
-    return doctors + secretaries + patients + appointments + treatments === 0;
   }
 
   isSelf(user: AdminUser): boolean {
@@ -273,38 +252,8 @@ export class AdminComponent implements OnInit {
     });
   }
 
-  openBranding(cabinet: Cabinet): void {
-    this.selectedCabinet = cabinet;
-    this.openDialog('branding');
-  }
-
-  closeBranding(): void {
-    this.dialogMode = null;
-    this.selectedCabinet = null;
-    this.load();
-  }
-
   unlock(user: AdminUser): void {
     this.save(this.users.unlock(user.id), `${user.fullName} can sign in again.`);
-  }
-
-  /** The manager first, then doctors and secretaries of one cabinet. */
-  membersOf(cabinet: Cabinet): AdminUser[] {
-    const rank: Record<UserRole, number> = { manager: 0, doctor: 1, secretaire: 2, admin: 3 };
-    return this.accounts()
-      .filter((user) => user.cabinetId === cabinet.id)
-      .sort((a, b) => rank[a.role] - rank[b.role] || a.fullName.localeCompare(b.fullName));
-  }
-
-  manageMembers(cabinet: Cabinet): void {
-    this.closeDialog();
-    this.showAccounts(cabinet.id);
-  }
-
-  openReplaceManager(cabinet: Cabinet): void {
-    this.selectedCabinet = cabinet;
-    this.cabinetForm = { ...this.emptyCabinetForm(), name: cabinet.name };
-    this.openDialog('manager');
   }
 
   closeInvitation(): void {
@@ -313,33 +262,24 @@ export class AdminComponent implements OnInit {
 
   closeDialog(): void {
     if (this.saving()) return;
-    // Replacing the manager is a step inside the cabinet panel: cancelling goes back to it.
-    if (this.dialogMode === 'manager' && this.selectedCabinet) {
-      this.openCabinetEdit(this.selectedCabinet);
-      return;
-    }
     this.dialogMode = null;
     this.selected = null;
-    this.selectedCabinet = null;
   }
 
   get isCabinetDialog(): boolean {
-    return this.dialogMode === 'cabinet-create' || this.dialogMode === 'cabinet-edit';
+    return this.dialogMode === 'cabinet-create';
   }
 
   private showInvitation(invitation: Invitation): void {
     this.saving.set(false);
     this.dialogMode = null;
     this.selected = null;
-    this.selectedCabinet = null;
     this.invitation = invitation;
     this.load();
   }
 
   get dialogTitle(): string {
-    if (this.dialogMode === 'manager') return `Manager of ${this.selectedCabinet?.name ?? 'cabinet'}`;
     if (this.dialogMode === 'cabinet-create') return 'New cabinet';
-    if (this.dialogMode === 'cabinet-edit') return `Edit ${this.selectedCabinet?.name ?? 'cabinet'}`;
     if (this.dialogMode === 'create') return 'New account';
     return `Edit ${this.selected?.fullName ?? 'account'}`;
   }
@@ -361,18 +301,6 @@ export class AdminComponent implements OnInit {
     this.formError = this.validate();
     if (this.formError) return;
 
-    if (this.dialogMode === 'manager' && this.selectedCabinet) {
-      const { managerFullName, managerUsername } = this.cabinetForm;
-      this.saving.set(true);
-      this.cabinetApi
-        .replaceManager(this.selectedCabinet.id, { fullName: managerFullName.trim(), username: managerUsername.trim() })
-        .subscribe({
-          next: (created) => this.showInvitation(created.invitation),
-          error: (error: HttpErrorResponse) => this.fail(error),
-        });
-      return;
-    }
-
     if (this.isCabinetDialog) {
       const { name, code, address, phoneNumber, email, active, copyCatalogFromCabinetId } = this.cabinetForm;
       const base = {
@@ -383,24 +311,20 @@ export class AdminComponent implements OnInit {
         email: email.trim() || null,
       };
       this.saving.set(true);
-      if (this.dialogMode === 'cabinet-create') {
-        this.cabinetApi
-          .create({
-            ...base,
-            active,
-            copyCatalogFromCabinetId,
-            manager: {
-              fullName: this.cabinetForm.managerFullName.trim(),
-              username: this.cabinetForm.managerUsername.trim(),
-            },
-          })
-          .subscribe({
-            next: (created) => this.showInvitation(created.managerInvitation),
-            error: (error: HttpErrorResponse) => this.fail(error),
-          });
-      } else if (this.selectedCabinet) {
-        this.cabinetApi.update(this.selectedCabinet.id, { ...base, active }).subscribe(this.done(`${base.name} was updated.`));
-      }
+      this.cabinetApi
+        .create({
+          ...base,
+          active,
+          copyCatalogFromCabinetId,
+          manager: {
+            fullName: this.cabinetForm.managerFullName.trim(),
+            username: this.cabinetForm.managerUsername.trim(),
+          },
+        })
+        .subscribe({
+          next: (created) => this.showInvitation(created.managerInvitation),
+          error: (error: HttpErrorResponse) => this.fail(error),
+        });
       return;
     }
 
@@ -434,8 +358,7 @@ export class AdminComponent implements OnInit {
         this.saving.set(false);
         this.dialogMode = null;
         this.selected = null;
-        this.selectedCabinet = null;
-        this.notify('Saved', successMessage);
+            this.notify('Saved', successMessage);
         this.load();
       },
       error: (error: HttpErrorResponse) => this.fail(error),
@@ -450,14 +373,13 @@ export class AdminComponent implements OnInit {
   }
 
   private validate(): string {
-    if (this.dialogMode === 'manager' || this.dialogMode === 'cabinet-create') {
+    if (this.dialogMode === 'cabinet-create') {
       const { managerFullName, managerUsername } = this.cabinetForm;
       if (!managerFullName.trim()) return 'The manager\'s full name is required.';
       if (!/^[a-zA-Z0-9._-]{3,80}$/.test(managerUsername.trim())) {
         return 'Manager username must be 3-80 characters: letters, digits, dot, dash or underscore.';
       }
     }
-    if (this.dialogMode === 'manager') return '';
     if (this.isCabinetDialog) {
       const { name, code } = this.cabinetForm;
       if (!name.trim()) return 'Cabinet name is required.';

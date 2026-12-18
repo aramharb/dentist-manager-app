@@ -71,7 +71,7 @@
             </div>
           </dl>
           <div class="chips" *ngIf="accountHealth().withoutManager.length">
-            <button class="ghost-button" type="button" *ngFor="let cabinet of accountHealth().withoutManager" (click)="openCabinetEdit(cabinet)">
+            <button class="ghost-button" type="button" *ngFor="let cabinet of accountHealth().withoutManager" (click)="openCabinet(cabinet)">
               {{ cabinet.name }}
             </button>
           </div>
@@ -91,7 +91,7 @@
         <p class="empty" *ngIf="!loading() && !cabinets().length">No cabinet yet. Create the first one.</p>
 
         <div class="cabinet-grid" *ngIf="cabinets().length">
-          <article class="cabinet-card" *ngFor="let cabinet of cabinets()" [class.inactive]="!cabinet.active" (click)="openCabinetEdit(cabinet)">
+          <article class="cabinet-card" *ngFor="let cabinet of cabinets()" [class.inactive]="!cabinet.active" (click)="openCabinet(cabinet)">
             <header>
               <div>
                 <h2>{{ cabinet.name }}</h2>
@@ -119,7 +119,7 @@
               <div><dt>Appointments</dt><dd>{{ cabinet.stats.appointments }}</dd></div>
             </dl>
             <div class="row-actions">
-              <button class="ghost-button" type="button" (click)="$event.stopPropagation(); openCabinetEdit(cabinet)">Edit</button>
+              <button class="ghost-button" type="button" (click)="$event.stopPropagation(); openCabinet(cabinet)">Edit</button>
               <button
                 class="ghost-button"
                 type="button"
@@ -228,7 +228,7 @@
     </ng-container>
   </main>
 
-  <app-modal [open]="!!dialogMode && dialogMode !== 'branding'" [title]="dialogTitle" [eyebrow]="isCabinetDialog ? 'Cabinet' : 'Staff account'" (dismissed)="closeDialog()">
+  <app-modal [open]="!!dialogMode" [title]="dialogTitle" [eyebrow]="isCabinetDialog ? 'Cabinet' : 'Staff account'" (dismissed)="closeDialog()">
     <form class="user-form" (submit)="$event.preventDefault(); submit()">
       <ng-container *ngIf="isCabinetDialog">
         <label>
@@ -251,7 +251,7 @@
           Email
           <input name="cabinetEmail" type="email" [(ngModel)]="cabinetForm.email" autocomplete="off" />
         </label>
-        <label *ngIf="dialogMode === 'cabinet-create' && cabinets().length">
+        <label *ngIf="cabinets().length">
           Start with the treatment catalog of
           <select name="copyCatalog" [(ngModel)]="cabinetForm.copyCatalogFromCabinetId">
             <option [ngValue]="null">An empty catalog</option>
@@ -262,7 +262,7 @@
           <input type="checkbox" name="cabinetActive" [(ngModel)]="cabinetForm.active" />
           Cabinet is active (its members can sign in)
         </label>
-        <fieldset class="manager-fields" *ngIf="dialogMode === 'cabinet-create'">
+        <fieldset class="manager-fields">
           <legend>Cabinet manager</legend>
           <label>
             Manager full name
@@ -276,21 +276,7 @@
         </fieldset>
       </ng-container>
 
-      <ng-container *ngIf="dialogMode === 'manager'">
-        <p class="hint" *ngIf="selectedCabinet?.manager as current">
-          {{ current.fullName }} will be deactivated. A cabinet has exactly one manager.
-        </p>
-        <label>
-          Manager full name
-          <input name="managerName" [(ngModel)]="cabinetForm.managerFullName" autocomplete="off" required />
-        </label>
-        <label>
-          Manager username
-          <input name="managerUsername" [(ngModel)]="cabinetForm.managerUsername" autocomplete="off" required />
-        </label>
-      </ng-container>
-
-      <ng-container *ngIf="!isCabinetDialog && dialogMode !== 'manager'">
+      <ng-container *ngIf="!isCabinetDialog">
         <label>
           Full name
           <input name="fullName" [(ngModel)]="form.fullName" autocomplete="off" required />
@@ -329,64 +315,10 @@
       <div class="form-actions">
         <button class="ghost-button" type="button" (click)="closeDialog()" [disabled]="saving()">Cancel</button>
         <button class="primary-button" type="submit" [disabled]="saving()">
-          {{ saving() ? 'Saving…' : dialogMode === 'create' ? 'Create account' : dialogMode === 'cabinet-create' ? 'Create cabinet' : dialogMode === 'manager' ? 'Appoint manager' : 'Save' }}
+          {{ saving() ? 'Saving…' : dialogMode === 'create' ? 'Create account' : dialogMode === 'cabinet-create' ? 'Create cabinet' : 'Save' }}
         </button>
       </div>
     </form>
-
-    <ng-container *ngIf="dialogMode === 'cabinet-edit' && selectedCabinet as cabinet">
-      <section class="panel-section">
-        <div class="panel-heading">
-          <h3>Manager</h3>
-          <button class="ghost-button" type="button" [disabled]="saving()" (click)="openReplaceManager(cabinet)">
-            {{ cabinet.manager ? 'Replace manager' : 'Set manager' }}
-          </button>
-        </div>
-        <p class="hint">{{ cabinet.manager ? cabinet.manager.fullName + ' (' + cabinet.manager.username + ')' : 'This cabinet has no manager.' }}</p>
-      </section>
-
-      <section class="panel-section">
-        <div class="panel-heading">
-          <h3>Team &amp; passwords</h3>
-          <button class="ghost-button" type="button" (click)="manageMembers(cabinet)">Manage accounts</button>
-        </div>
-        <p class="hint">“Reset password” creates a one-time link where the person chooses a new password.</p>
-        <ul class="member-list">
-          <li *ngFor="let user of membersOf(cabinet)">
-            <div class="member-name">
-              <strong>{{ user.fullName }}</strong>
-              <small class="mono">{{ user.username }}</small>
-            </div>
-            <span class="role-badge" [attr.data-role]="user.role">{{ roleLabels[user.role] }}</span>
-            <span class="status" [class.on]="user.active && !user.locked">{{ !user.active ? 'Inactive' : user.locked ? 'Locked' : user.invitationPending ? 'Invited' : 'Active' }}</span>
-            <div class="row-actions">
-              <button class="ghost-button" type="button" *ngIf="user.locked" [disabled]="saving()" (click)="unlock(user)">Unlock</button>
-              <button class="ghost-button" type="button" [disabled]="saving() || !user.active" (click)="sendInvitation(user)">Reset password</button>
-            </div>
-          </li>
-        </ul>
-      </section>
-
-      <section class="panel-section">
-        <div class="panel-heading">
-          <h3>Identity</h3>
-          <button class="ghost-button" type="button" (click)="openBranding(cabinet)">Edit identity</button>
-        </div>
-        <p class="hint">Logo, colors, owner name and tagline of this cabinet.</p>
-      </section>
-
-      <section class="panel-section" *ngIf="isCabinetEmpty(cabinet)">
-        <div class="panel-heading">
-          <h3>Delete cabinet</h3>
-          <button class="ghost-button danger" type="button" [disabled]="saving()" (click)="deleteCabinet(cabinet)">Delete</button>
-        </div>
-        <p class="hint">Possible only while the cabinet is empty.</p>
-      </section>
-    </ng-container>
-  </app-modal>
-
-  <app-modal [open]="dialogMode === 'branding'" title="Cabinet identity" eyebrow="Branding" (dismissed)="closeBranding()">
-    <app-branding-editor *ngIf="dialogMode === 'branding' && selectedCabinet" [cabinetId]="selectedCabinet.id" />
   </app-modal>
 
   <app-modal [open]="!!invitation" title="Invitation link" eyebrow="One-time link" (dismissed)="closeInvitation()">

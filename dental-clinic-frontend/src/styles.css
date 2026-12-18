@@ -272,3 +272,40 @@ html[dir='rtl'] .workspace {
     margin-right: 0;
   }
 }
+[data-studio-hidden] { display: none !important; }
+.workspace-content-title { margin: 0 0 12px; font-size: 1.2rem; }
+
+.secretary-shell:has(> .sidebar[data-studio-hidden]) .workspace {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+@media (min-width: 901px) {
+  .studio-part-desktop {
+    position: fixed !important;
+    inset: var(--studio-desktop-y) auto auto var(--studio-desktop-x) !important;
+    width: min(var(--studio-desktop-width), 100vw - var(--studio-desktop-x)) !important;
+    z-index: 45 !important;
+  }
+  [data-studio-surface] > .studio-part-desktop { position: absolute !important; top: var(--studio-desktop-page-y, var(--studio-desktop-y)) !important; }
+}
+
+@media (min-width: 601px) and (max-width: 900px) {
+  .studio-part-tablet {
+    position: fixed !important;
+    inset: var(--studio-tablet-y) auto auto var(--studio-tablet-x) !important;
+    width: min(var(--studio-tablet-width), 100vw - var(--studio-tablet-x)) !important;
+    z-index: 45 !important;
+  }
+  [data-studio-surface] > .studio-part-tablet { position: absolute !important; top: var(--studio-tablet-page-y, var(--studio-tablet-y)) !important; }
+}
+
+@media (max-width: 600px) {
+  .studio-part-phone {
+    position: fixed !important;
+    inset: var(--studio-phone-y) auto auto var(--studio-phone-x) !important;
+    width: min(var(--studio-phone-width), 100vw - var(--studio-phone-x)) !important;
+    z-index: 45 !important;
+  }
+  [data-studio-surface] > .studio-part-phone { position: absolute !important; top: var(--studio-phone-page-y, var(--studio-phone-y)) !important; }
+}

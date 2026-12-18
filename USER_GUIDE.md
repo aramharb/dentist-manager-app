@@ -76,7 +76,8 @@ Same pages as the secretary (except Online requests and Insights, which is the d
 ## 6. Admin and manager
 
 ### Admin ("Cabinets & staff")
-- **Cabinets tab:** statistics at the top (totals, patients and appointments per cabinet, items needing attention), then one card per cabinet. **+ New cabinet** creates a cabinet together with its manager. A card has **Edit** and **Disable/Enable**; clicking the card also opens the edit panel. The panel holds the cabinet details, set or replace the manager, the team with **Reset password** and **Unlock**, **Manage accounts**, **Edit identity**, and delete (only when empty).
+- **Cabinets tab:** statistics at the top (totals, patients and appointments per cabinet, items needing attention), then one card per cabinet. **+ New cabinet** creates a cabinet together with its manager. A card has **Edit** and **Disable/Enable**; clicking the card also opens the cabinet's page.
+- **Cabinet page** (back arrow returns to the list): **Details** (and delete, only when empty), **Team & passwords** (set or replace the manager, reset password, unlock, deactivate), **Logo & identity**, and **Screens, texts & order**, which opens the interface studio for the doctor and secretary workspaces. Click text to edit it, drag the purple handle to place a field in the selected device view, or right-click to change or remove it. Restore removed fields from **Réglages de l’écran**. Studio changes stay a draft until **Publier** is pressed. The sign-in page is shared by all clinics.
 - **Accounts tab:** search by name, username, role or cabinet; **+ New account**, **Edit**, **Unlock**, send an invitation link, activate or deactivate.
 
 ### Manager ("Team accounts")
@@ -106,6 +107,8 @@ New accounts have no password. The admin or manager generates a one-time link (v
 ## 9. Typical workflows
 
 **Setting up a new cabinet:** admin creates the cabinet and its manager and sends the manager an invitation link. The manager sets the cabinet identity and creates doctors and secretaries, each with their own invitation link.
+
+**Public cabinet page:** open **Client Workspace** in the Interface Studio. Click text to edit it, drag the purple handle to place an element, or right-click a photo to replace it. Publish the draft with **Publier**. Visitors at `/clinics` can search active cabinets and open their pages. The appointment button opens the patient portal with that cabinet selected.
 
 **Walk-in patient (secretary):** Clients → New patient → Save, then Rendez-vous → New appointment.
 

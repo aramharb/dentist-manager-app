@@ -1,0 +1,46 @@
+<div class="directory">
+  <header class="directory-bar">
+    <a class="directory-brand" routerLink="/clinics"><span aria-hidden="true">+</span> Annuaire des cabinets</a>
+    <a class="directory-account" routerLink="/client">Mon espace patient</a>
+  </header>
+
+  <main class="directory-main">
+    <section class="directory-intro">
+      <div>
+        <h1>Trouvez votre cabinet</h1>
+        <p>Découvrez les équipes, les services et les options de rendez-vous.</p>
+      </div>
+      <label class="directory-search">
+        Rechercher un cabinet
+        <input type="search" placeholder="Nom, praticien ou ville" [value]="query()" (input)="query.set($any($event.target).value)" />
+      </label>
+    </section>
+
+    @if (loading()) {
+      <p role="status">Chargement des cabinets…</p>
+    } @else if (failed()) {
+      <p role="alert">Impossible de charger les cabinets.</p>
+      <button class="directory-account" type="button" (click)="load()">Réessayer</button>
+    } @else if (!visible().length) {
+      <p role="status">{{ cabinets().length ? 'Aucun cabinet ne correspond à votre recherche.' : 'Aucun cabinet disponible pour le moment.' }}</p>
+    } @else {
+      <div class="directory-grid">
+        @for (cabinet of visible(); track cabinet.cabinetId) {
+          <a class="directory-card" [routerLink]="['/clinics', cabinet.cabinetId]" [style.--card-accent]="cabinet.primaryColor">
+            <img class="directory-cover" [src]="cabinet.hasCover ? imageUrl(cabinet, 'cover') : '/clinical/clinic-room.webp'" alt="" width="480" height="245" loading="lazy" />
+            <div class="directory-card-content">
+              @if (cabinet.hasLogo) {
+                <img class="directory-logo" [src]="imageUrl(cabinet, 'logo')" alt="" width="46" height="46" loading="lazy" />
+              }
+              <h2>{{ cabinet.name }}</h2>
+              @if (cabinet.ownerName) { <p>{{ cabinet.ownerName }}</p> }
+              @if (cabinet.tagline) { <p>{{ cabinet.tagline }}</p> }
+              @if (cabinet.address) { <address>{{ cabinet.address }}</address> }
+              <span class="directory-open">Découvrir le cabinet <span aria-hidden="true">→</span></span>
+            </div>
+          </a>
+        }
+      </div>
+    }
+  </main>
+</div>

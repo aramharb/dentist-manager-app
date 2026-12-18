@@ -45,8 +45,7 @@ describe('studio edits', () => {
       { id: 'b', visible: false },
     ];
     expect(moveItem(nav, 'b', 0).map((item) => item.id)).toEqual(['b', 'a']);
-    expect(setItemVisible(nav, 'a', false, true)).toBe(nav);
-    expect(setItemVisible(nav, 'a', false, false)[0].visible).toBeFalse();
+    expect(setItemVisible(nav, 'a', false)[0].visible).toBeFalse();
   });
 
   it('stores only wording that differs from the default', () => {

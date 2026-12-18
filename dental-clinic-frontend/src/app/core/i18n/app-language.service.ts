@@ -5,6 +5,8 @@ import { AppLanguage, SOURCE_ALIASES, TRANSLATIONS } from './translations';
 
 const LANGUAGE_STORAGE_KEY = 'dental-clinic-language';
 const TRANSLATABLE_ATTRIBUTES = ['placeholder', 'aria-label', 'title'];
+/** Where a cabinet's own wording applies: its staff workspaces (and the studio's preview of them). */
+const CABINET_TEXT_SCOPE = '.secretary-shell, [data-studio-surface]';
 
 @Injectable({ providedIn: 'root' })
 export class AppLanguageService implements OnDestroy {
@@ -22,6 +24,8 @@ export class AppLanguageService implements OnDestroy {
   private readonly originalAttributes = new WeakMap<Element, Map<string, string>>();
   private readonly renderedAttributes = new WeakMap<Element, Map<string, string>>();
   private observer?: MutationObserver;
+  /** Wording chosen for this cabinet, by {@link textKey} of the original text. */
+  private cabinetTexts = new Map<string, string>();
 
   readonly language$ = this.languageSubject.asObservable().pipe(distinctUntilChanged());
   readonly languages: { code: AppLanguage; shortLabel: string; label: string }[] = [
@@ -59,6 +63,27 @@ export class AppLanguageService implements OnDestroy {
       this.applyDocumentLanguage(language);
       if (this.document.body) this.translateSubtree(this.document.body);
     }
+  }
+
+  /** Key of a text of the app, from its original (English) wording: `txt-` and a short hash. */
+  static textKey(source: string): string {
+    const normalized = source.trim().replace(/\s+/g, ' ');
+    let hash = 5381;
+    for (let i = 0; i < normalized.length; i++) hash = (Math.imul(hash, 33) ^ normalized.charCodeAt(i)) >>> 0;
+    return `txt-${hash.toString(36)}-${normalized.length.toString(36)}`;
+  }
+
+  /** The original wording of a text node, before translation or cabinet wording. */
+  sourceText(node: Text): string {
+    return this.originalText.get(node) ?? node.nodeValue ?? '';
+  }
+
+  /** Replaces the cabinet's wording and redraws the page with it. */
+  setCabinetTexts(texts: Record<string, string>): void {
+    const next = new Map(Object.entries(texts));
+    if (next.size === this.cabinetTexts.size && [...next].every(([key, value]) => this.cabinetTexts.get(key) === value)) return;
+    this.cabinetTexts = next;
+    if (isPlatformBrowser(this.platformId) && this.document.body) this.translateSubtree(this.document.body);
   }
 
   ngOnDestroy(): void {
@@ -137,7 +162,7 @@ export class AppLanguageService implements OnDestroy {
     const lastRendered = this.renderedText.get(node);
     if (!this.originalText.has(node) || current !== lastRendered) this.originalText.set(node, current);
     const source = this.originalText.get(node) ?? current;
-    const translated = this.translate(source);
+    const translated = this.cabinetText(source, parent) ?? this.translate(source);
     this.renderedText.set(node, translated);
     if (current !== translated) node.nodeValue = translated;
   }
@@ -161,6 +186,13 @@ export class AppLanguageService implements OnDestroy {
       rendered.set(attribute, translated);
       if (current !== translated) element.setAttribute(attribute, translated);
     }
+  }
+
+  private cabinetText(source: string, parent: Element): string | null {
+    if (!this.cabinetTexts.size || !source.trim() || !parent.closest(CABINET_TEXT_SCOPE)) return null;
+    const text = this.cabinetTexts.get(AppLanguageService.textKey(source));
+    if (text == null) return null;
+    return `${source.match(/^\s*/)?.[0] ?? ''}${text}${source.match(/\s*$/)?.[0] ?? ''}`;
   }
 
   private applyDocumentLanguage(language: AppLanguage): void {

@@ -11,6 +11,8 @@ import java.util.function.LongPredicate;
 import java.util.regex.Pattern;
 
 import com.example.demo.dto.InterfaceDto.BlockState;
+import com.example.demo.dto.InterfaceDto.ElementLayout;
+import com.example.demo.dto.InterfaceDto.ElementPosition;
 import com.example.demo.dto.InterfaceDto.ItemState;
 import com.example.demo.dto.InterfaceDto.Layout;
 import com.example.demo.dto.InterfaceDto.ScreenLayout;
@@ -32,6 +34,8 @@ public final class InterfaceLayouts {
      */
     public static final double MIN_ACCENT_CONTRAST = 3.0;
     private static final Pattern HEX = Pattern.compile("#[0-9A-Fa-f]{6}");
+    private static final Pattern ELEMENT_ID = Pattern.compile("[a-z][a-z0-9-]{0,63}");
+    private static final Set<String> DEVICES = Set.of("desktop", "tablet", "phone");
 
     private InterfaceLayouts() {}
 
@@ -48,7 +52,8 @@ public final class InterfaceLayouts {
     }
 
     public static Layout defaults() {
-        return new Layout(defaults(Screen.LOGIN), defaults(Screen.DOCTOR), defaults(Screen.SECRETAIRE));
+        return new Layout(defaults(Screen.LOGIN), defaults(Screen.DOCTOR), defaults(Screen.SECRETAIRE),
+                defaults(Screen.CLIENT));
     }
 
     // ------------------------------------------------------------------ strict (what the manager sends)
@@ -79,9 +84,6 @@ public final class InterfaceLayouts {
 
         List<ItemState> nav = layout.nav() == null ? defaults(screen).nav() : layout.nav();
         requirePermutation(where + " menu", nav.stream().map(ItemState::id).toList(), def.nav());
-        if (!def.nav().isEmpty() && nav.stream().noneMatch(ItemState::visible)) {
-            throw new IllegalArgumentException("The " + where + " menu needs at least one visible entry.");
-        }
 
         List<ItemState> stats = layout.stats() == null ? defaults(screen).stats() : layout.stats();
         requirePermutation(where + " indicators", stats.stream().map(ItemState::id).toList(), def.stats());
@@ -105,7 +107,7 @@ public final class InterfaceLayouts {
         }
 
         return new ScreenLayout(List.copyOf(blocks), texts, List.copyOf(nav), List.copyOf(stats), accent,
-                layout.dividers(), photoId);
+                layout.dividers(), photoId, elements(screen, layout.elements(), photoBelongsToCabinet));
     }
 
     /** Null when blank (the default wording applies); refuses control characters and overlong text. */
@@ -179,9 +181,6 @@ public final class InterfaceLayouts {
         }
 
         List<ItemState> nav = repairItems(layout.nav(), def.nav());
-        if (!nav.isEmpty() && nav.stream().noneMatch(ItemState::visible)) {
-            nav = nav.stream().map(item -> new ItemState(item.id(), true)).toList();
-        }
 
         Map<String, String> texts = new TreeMap<>();
         if (layout.texts() != null) {
@@ -203,7 +202,49 @@ public final class InterfaceLayouts {
         }
 
         return new ScreenLayout(List.copyOf(blocks), texts, nav, repairItems(layout.stats(), def.stats()), accent,
-                layout.dividers(), def.hasPhoto() ? layout.photoId() : null);
+                layout.dividers(), def.hasPhoto() ? layout.photoId() : null, elements(screen, layout.elements(), null));
+    }
+
+    private static Map<String, ElementLayout> elements(Screen screen, Map<String, ElementLayout> input,
+            LongPredicate photoBelongsToCabinet) {
+        if (screen == Screen.LOGIN || input == null) return Map.of();
+        Map<String, ElementLayout> result = new TreeMap<>();
+        for (var entry : input.entrySet()) {
+            try {
+                String id = entry.getKey();
+                if (id == null || !ELEMENT_ID.matcher(id).matches() || result.size() >= 256 || entry.getValue() == null) {
+                    throw new IllegalArgumentException("Invalid workspace element.");
+                }
+                ElementLayout element = entry.getValue();
+                String text = cleanText(element.text(), new Text(id, 160, false), screen.key());
+                Map<String, ElementPosition> positions = new TreeMap<>();
+                if (element.positions() != null) {
+                    element.positions().forEach((device, position) -> {
+                        if (device == null || !DEVICES.contains(device) || position == null || !within(position.x(), 0, 100)
+                                || !within(position.y(), 0, 100) || !within(position.width(), 1, 4096)
+                                || (position.pageY() != null && (screen != Screen.CLIENT || !within(position.pageY(), 0, 100000)))) {
+                            throw new IllegalArgumentException("Invalid workspace element position.");
+                        }
+                        positions.put(device, position);
+                    });
+                }
+                Long imageId = element.imageId();
+                if (imageId != null && (screen != Screen.CLIENT || imageId <= 0
+                        || (photoBelongsToCabinet != null && !photoBelongsToCabinet.test(imageId)))) {
+                    throw new IllegalArgumentException("Unknown image for this cabinet.");
+                }
+                if (element.hidden() || text != null || !positions.isEmpty() || imageId != null) {
+                    result.put(id, new ElementLayout(element.hidden(), text, positions, imageId));
+                }
+            } catch (IllegalArgumentException error) {
+                if (photoBelongsToCabinet != null) throw error;
+            }
+        }
+        return result;
+    }
+
+    private static boolean within(double value, double minimum, double maximum) {
+        return value >= minimum && value <= maximum;
     }
 
     private static List<ItemState> repairItems(List<ItemState> stored, List<String> known) {

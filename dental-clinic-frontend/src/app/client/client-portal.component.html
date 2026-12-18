@@ -16,6 +16,7 @@
       <button type="button" class="ghost" (click)="logout()">Se déconnecter</button>
     </div>
     <a class="ghost staff-link" routerLink="/login" *ngIf="!session.account()">Accès personnel</a>
+    <a class="ghost" routerLink="/clinics">Annuaire des cabinets</a>
   </header>
 
   <main class="portal-main">
@@ -23,6 +24,9 @@
     <ng-container *ngIf="!session.isAuthenticated">
       <section class="auth-card">
         <h1>{{ mode === 'login' ? 'Connexion' : 'Créer mon compte' }}</h1>
+        @if (preferredCabinet(); as cabinet) {
+          <p class="lead">Rendez-vous chez {{ cabinet.name }}</p>
+        }
         <p class="lead">
           {{ mode === 'login' ? 'Connectez-vous avec votre numéro de téléphone.' : 'Créez votre compte avec votre numéro de téléphone pour réserver chez votre dentiste.' }}
         </p>
@@ -62,6 +66,7 @@
               <p class="owner" *ngIf="cabinet.ownerName">{{ cabinet.ownerName }}</p>
               <p class="tagline" *ngIf="cabinet.tagline">{{ cabinet.tagline }}</p>
               <p class="meta" *ngIf="cabinet.address">{{ cabinet.address }}</p>
+              <a class="ghost" [routerLink]="['/clinics', cabinet.cabinetId]">Découvrir le cabinet</a>
             </div>
           </article>
         </div>

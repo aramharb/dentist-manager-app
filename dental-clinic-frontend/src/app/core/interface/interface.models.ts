@@ -3,7 +3,7 @@
  * (dental_clinic_backend/.../service/InterfaceRegistry.java) decides what may be edited; the
  * defaults below mirror it so the app looks the same before anything is published. Keep both in sync.
  */
-export type InterfaceScreen = 'login' | 'doctor' | 'secretaire';
+export type InterfaceScreen = 'login' | 'doctor' | 'secretaire' | 'client';
 
 export interface BlockState {
   id: string;
@@ -15,6 +15,25 @@ export interface ItemState {
   visible: boolean;
 }
 
+export type WorkspaceDevice = 'desktop' | 'tablet' | 'phone';
+
+export interface ElementPosition {
+  x: number;
+  y: number;
+  width: number;
+  pageY?: number | null;
+}
+
+export interface ElementLayout {
+  hidden?: boolean;
+  text?: string;
+  imageId?: number | null;
+  positions?: Partial<Record<WorkspaceDevice, ElementPosition>>;
+}
+
+export const STUDIO_ELEMENT_ID = /^[a-z][a-z0-9-]{0,63}$/;
+export const STUDIO_ELEMENT_TEXT_LIMIT = 160;
+
 /** One screen. `texts` only holds overridden wording; a null accent means the cabinet colour. */
 export interface ScreenLayout {
   blocks: BlockState[];
@@ -24,21 +43,13 @@ export interface ScreenLayout {
   accent: string | null;
   dividers: boolean;
   photoId: number | null;
+  elements?: Record<string, ElementLayout>;
 }
 
 export interface PublishedInterface {
   version: number | null;
   screen: InterfaceScreen;
   layout: ScreenLayout;
-}
-
-export interface LoginInterface {
-  cabinetId: number;
-  cabinetName: string;
-  primaryColor: string;
-  version: number | null;
-  layout: ScreenLayout;
-  hasPhoto: boolean;
 }
 
 interface ScreenDefaults {
@@ -48,6 +59,12 @@ interface ScreenDefaults {
 }
 
 export const INTERFACE_DEFAULTS: Record<InterfaceScreen, ScreenDefaults> = {
+  client: {
+    blocks: ['hero', 'services', 'gallery', 'pricing', 'about', 'testimonials', 'faq', 'contact']
+      .map((id) => ({ id, area: 'page', defaultVisible: id !== 'testimonials' })),
+    nav: [],
+    stats: [],
+  },
   login: {
     blocks: [
       { id: 'brand', area: 'left', defaultVisible: true },
@@ -131,12 +148,14 @@ export interface InterfaceLayout {
   login: ScreenLayout;
   doctor: ScreenLayout;
   secretaire: ScreenLayout;
+  client: ScreenLayout;
 }
 
-export const INTERFACE_SCREENS: InterfaceScreen[] = ['login', 'doctor', 'secretaire'];
+export const WORKSPACE_SCREENS = ['doctor', 'secretaire', 'client'] as const;
 
 /** The app's own wording for each editable text. A layout only stores the texts the manager changed. */
 export const DEFAULT_TEXTS: Record<InterfaceScreen, Record<string, string>> = {
+  client: {},
   login: {
     brandName: 'Clinic Workspace',
     photoAlt: 'Clinic photo',

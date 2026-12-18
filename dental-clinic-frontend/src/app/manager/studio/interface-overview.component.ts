@@ -1,12 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { INTERFACE_DEFAULTS, INTERFACE_SCREENS, InterfaceScreen } from '../../core/interface/interface.models';
+import { INTERFACE_DEFAULTS, WORKSPACE_SCREENS } from '../../core/interface/interface.models';
 import { StudioApiService, StudioState } from './studio-api.service';
 import { SCREEN_AUDIENCE, SCREEN_NAMES } from './studio-edits';
 
-const DESCRIPTIONS: Record<InterfaceScreen, string> = {
-  login: "Photo, marque du cabinet, texte d'accueil et lien vers l'espace client.",
+const DESCRIPTIONS: Record<typeof WORKSPACE_SCREENS[number], string> = {
+  client: 'Page publique du cabinet, services, galerie, contact et prise de rendez-vous.',
   doctor: 'Menu latéral, cartes du menu, titre, bannière et indicateurs.',
   secretaire: 'Menu latéral, cartes du menu, titre et bannière.',
 };
@@ -20,14 +20,14 @@ const DESCRIPTIONS: Record<InterfaceScreen, string> = {
       <div>
         <h2>Ce que voit votre équipe, écran par écran</h2>
         <p>
-          Ouvrez un écran pour le voir en entier, puis changez sa photo, ses textes et l'ordre de ses blocs. Vos
+          Ouvrez un espace de travail pour modifier ses textes et déplacer ses blocs dans l’aperçu. Vos
           modifications restent en brouillon : l'équipe ne les voit pas avant leur publication.
         </p>
       </div>
       @if (state(); as current) {
         <p class="summary">
-          <span class="dot" [class.draft]="current.changedScreens.length"></span>
-          {{ current.changedScreens.length ? current.changedScreens.length + ' écran(s) modifié(s) en brouillon' : 'Brouillon identique à la version en ligne' }}
+          <span class="dot" [class.draft]="editableChanges()"></span>
+          {{ editableChanges() ? editableChanges() + ' écran(s) modifié(s) en brouillon' : 'Brouillon identique à la version en ligne' }}
           · {{ current.liveVersion ? 'version ' + current.liveVersion + ' en ligne' : "interface d'origine en ligne" }}
         </p>
       }
@@ -40,14 +40,9 @@ const DESCRIPTIONS: Record<InterfaceScreen, string> = {
     <section class="screens" aria-label="Écrans modifiables">
       @for (card of cards(); track card.screen) {
         <article class="screen-card">
-          <div class="thumb" aria-hidden="true" [class.login]="card.screen === 'login'">
-            @if (card.screen === 'login') {
-              <span class="thumb-left"><i class="round"></i><i></i><i class="short"></i></span>
-              <span class="thumb-right"><i class="badge"></i><i></i><i class="field"></i><i class="field"></i><i class="cta"></i></span>
-            } @else {
+          <div class="thumb" aria-hidden="true">
               <span class="thumb-side"><i class="cta"></i><i></i><i></i><i></i><i></i></span>
               <span class="thumb-main"><i class="short"></i><span class="cards"><i></i><i></i><i></i><i></i></span><i class="page"></i></span>
-            }
           </div>
           <div class="card-body">
             <div class="card-title">
@@ -74,7 +69,6 @@ const DESCRIPTIONS: Record<InterfaceScreen, string> = {
       <article>
         <h3>Vous pouvez modifier</h3>
         <ul>
-          <li><strong>La photo</strong> de la page de connexion.</li>
           <li><strong>Les textes</strong> : noms, titres, intitulés, message de bannière.</li>
           <li><strong>L'ordre</strong> des blocs, des entrées de menu et des cartes chiffrées.</li>
           <li><strong>L'affichage</strong> : masquer un bloc pour un rôle sans le supprimer.</li>
@@ -84,7 +78,7 @@ const DESCRIPTIONS: Record<InterfaceScreen, string> = {
       <article>
         <h3>Toujours protégé</h3>
         <ul>
-          <li><strong>Les champs de connexion</strong> restent toujours visibles.</li>
+          <li><strong>La connexion</strong> est partagée par tous les cabinets.</li>
           <li><strong>Les dossiers des patients</strong> : le studio change la présentation, jamais les données.</li>
           <li><strong>Les autres cabinets</strong> gardent leur propre interface.</li>
         </ul>
@@ -107,11 +101,7 @@ const DESCRIPTIONS: Record<InterfaceScreen, string> = {
     .thumb > span { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; background: var(--surface-solid, #fff); border: 1px solid var(--line, #dce9f3); }
     .thumb i { display: block; height: 7px; border-radius: 4px; background: var(--line, #dce9f3); }
     .thumb .short { width: 55%; }
-    .thumb .round { width: 44px; height: 44px; border-radius: 50%; align-self: center; }
-    .thumb .badge { width: 16px; height: 16px; border-radius: 5px; background: var(--primary, #1689e8); }
-    .thumb .field { height: 13px; background: transparent; border: 1px solid var(--line, #dce9f3); }
     .thumb .cta { height: 12px; background: var(--primary, #1689e8); }
-    .thumb-left, .thumb-right { flex: 1; justify-content: center; }
     .thumb-side { width: 28%; }
     .thumb-main { flex: 1; }
     .thumb .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
@@ -139,9 +129,11 @@ export class InterfaceOverviewComponent implements OnInit {
   readonly state = signal<StudioState | null>(null);
   readonly error = signal('');
 
+  readonly editableChanges = computed(() => this.state()?.changedScreens.filter((screen) => screen !== 'login').length ?? 0);
+
   readonly cards = computed(() => {
     const state = this.state();
-    return INTERFACE_SCREENS.map((screen) => {
+    return WORKSPACE_SCREENS.map((screen) => {
       const defaults = INTERFACE_DEFAULTS[screen];
       const contents = [`${defaults.blocks.length} blocs`];
       if (defaults.nav.length) contents.push(`${defaults.nav.length} entrées de menu`);

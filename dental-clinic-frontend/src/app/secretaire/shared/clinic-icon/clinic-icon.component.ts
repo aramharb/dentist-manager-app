@@ -1,6 +1,11 @@
 ﻿import { CommonModule } from '@angular/common';
 import { Component, Input } from '@angular/core';
 
+export const CLINIC_ICONS = [
+  'circle', 'home', 'users', 'calendar', 'inventory', 'chart', 'search', 'bell', 'menu', 'moon',
+  'globe', 'plus', 'chevron-right', 'check', 'clock', 'briefcase', 'sparkles', 'close',
+] as const;
+
 @Component({
   selector: 'app-clinic-icon',
   standalone: true,

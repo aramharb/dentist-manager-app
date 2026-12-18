@@ -1,0 +1,215 @@
+<div id="clinic-top" class="clinic-page" data-studio-surface [style.--clinic-accent]="accent()">
+  @if (loading() || error()) {
+    <main class="clinic-state">
+      @if (loading()) { <p role="status">Chargement du cabinet…</p> }
+      @else { <h1>{{ error() }}</h1><a routerLink="/clinics">Voir les cabinets</a> }
+    </main>
+  } @else {
+    <header class="clinic-header" studioPart="public-header" studioPartLabel="En-tête public">
+      <div class="clinic-header-inner">
+        <a class="clinic-brand" [href]="sectionHref('clinic-top')" studioPart="public-brand">
+          @if (cabinet()?.hasLogo || photo('brand-photo', '') || iface.previewing()) {
+            <img studioPart="brand-photo" [studioPartImage]="true" [studioPartValue]="name()" width="44" height="44"
+              [src]="photo('brand-photo', logo())"
+              [alt]="text('brand-photo', name())" />
+          }
+          <span studioPart="brand-label" [studioPartInline]="true" [studioPartValue]="name()">{{ text('brand-label', name()) }}</span>
+        </a>
+        <nav aria-label="Navigation du cabinet" studioPart="public-navigation">
+          @for (section of navigation(); track section) {
+            <a [href]="sectionHref(section)" [studioPart]="'nav-' + section" [studioPartInline]="true" [studioPartValue]="sections[section]">
+              {{ text('nav-' + section, sections[section]) }}
+            </a>
+          }
+        </nav>
+        <a class="clinic-button header-book" routerLink="/client" [queryParams]="{ cabinetId: cabinetId() }"
+          studioPart="header-book" [studioPartInline]="true" [studioPartValue]="'Prendre rendez-vous'">
+          {{ text('header-book', 'Prendre rendez-vous') }}
+        </a>
+      </div>
+    </header>
+
+    <main class="clinic-content">
+      @for (section of iface.blocks('page'); track section) {
+        <section [id]="section" class="clinic-section" [class.clinic-hero]="section === 'hero'"
+          [class.clinic-contact]="section === 'contact'" [attr.data-studio-block]="section"
+          [studioPart]="'section-' + section" [studioPartLabel]="sections[section]">
+          @switch (section) {
+            @case ('hero') {
+              <div class="hero-copy" studioPart="hero-copy">
+                <p class="section-kicker" studioPart="hero-kicker" [studioPartInline]="true" [studioPartValue]="'Bienvenue au cabinet'">
+                  {{ text('hero-kicker', 'Bienvenue au cabinet') }}
+                </p>
+                <h1 studioPart="hero-title" [studioPartInline]="true" [studioPartValue]="name()">{{ text('hero-title', name()) }}</h1>
+                @let introduction = cabinet()?.tagline || 'Découvrez le cabinet, ses services et les moyens de prendre rendez-vous.';
+                <p class="hero-description" studioPart="hero-description" [studioPartInline]="true" [studioPartValue]="introduction">
+                  {{ text('hero-description', introduction) }}
+                </p>
+                <div class="clinic-actions" studioPart="hero-actions">
+                  <ng-container [ngTemplateOutlet]="booking" [ngTemplateOutletContext]="{ id: 'hero-book' }" />
+                  @if (navigation().includes('contact')) {
+                    <a class="clinic-button secondary" [href]="sectionHref('contact')" studioPart="hero-contact" [studioPartInline]="true" [studioPartValue]="'Contacter le cabinet'">
+                      {{ text('hero-contact', 'Contacter le cabinet') }}
+                    </a>
+                  }
+                </div>
+              </div>
+              <img class="hero-photo" studioPart="hero-photo" [studioPartImage]="true" [studioPartValue]="'Salle de consultation'"
+                [src]="photo('hero-photo', cover())" [alt]="text('hero-photo', 'Salle de consultation')" width="740" height="580" fetchpriority="high" />
+            }
+            @case ('services') {
+              <ng-container [ngTemplateOutlet]="heading" [ngTemplateOutletContext]="{ id: section, title: 'Des soins adaptés à chaque patient', description: 'Découvrez les services proposés par le cabinet.' }" />
+              <div class="clinic-grid" studioPart="service-cards">
+                @for (service of services; track service.id) {
+                  @let id = 'service-' + service.id;
+                  <article class="clinic-card" [studioPart]="id" [studioPartLabel]="service.name">
+                    <img class="service-photo" [studioPart]="id + '-photo'" [studioPartImage]="true" [studioPartValue]="service.name"
+                      [src]="photo(id + '-photo', '/clinic-services/' + service.photo + '.webp')"
+                      [alt]="text(id + '-photo', service.name)" width="480" height="260" loading="lazy" />
+                    <div class="clinic-card-body">
+                      <h3 [studioPart]="id + '-name'" [studioPartInline]="true" [studioPartValue]="service.name">{{ text(id + '-name', service.name) }}</h3>
+                      <p [studioPart]="id + '-description'" [studioPartInline]="true" [studioPartValue]="service.description">{{ text(id + '-description', service.description) }}</p>
+                      @if (navigation().includes('contact')) {
+                        <a class="text-link" [href]="sectionHref('contact')" [studioPart]="id + '-link'" [studioPartInline]="true" [studioPartValue]="'En savoir plus'">
+                          {{ text(id + '-link', 'En savoir plus') }}
+                        </a>
+                      }
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+            @case ('gallery') {
+              <ng-container [ngTemplateOutlet]="heading" [ngTemplateOutletContext]="{ id: section, title: 'Un aperçu du cabinet', description: 'Découvrez les espaces de consultation et l’équipe.' }" />
+              <div class="gallery-grid" studioPart="gallery-grid">
+                @for (item of gallery; track item.id) {
+                  @let id = 'gallery-' + item.id;
+                  <figure [studioPart]="id">
+                    <button type="button" class="gallery-photo" [studioPart]="id + '-image'" [studioPartImage]="true" [studioPartValue]="item.name"
+                      [attr.aria-label]="text(id + '-image', item.name)" (click)="openPhoto(photoDialog, id + '-image', item.src, item.name)">
+                      <img [src]="photo(id + '-image', item.src)" [alt]="text(id + '-image', item.name)" width="480" height="320" loading="lazy" />
+                    </button>
+                    <figcaption [studioPart]="id + '-caption'" [studioPartInline]="true" [studioPartValue]="item.name">{{ text(id + '-caption', item.name) }}</figcaption>
+                  </figure>
+                }
+              </div>
+            }
+            @case ('pricing') {
+              <ng-container [ngTemplateOutlet]="heading" [ngTemplateOutletContext]="{ id: section, title: 'Tarifs et devis', description: 'Renseignez-vous auprès du cabinet sur le coût de votre rendez-vous.' }" />
+              <div class="clinic-grid" studioPart="price-cards">
+                @for (item of prices; track item.id) {
+                  @let id = 'price-' + item.id;
+                  <article class="clinic-card clinic-card-body price-card" [studioPart]="id" [studioPartLabel]="item.title">
+                    <h3 [studioPart]="id + '-name'" [studioPartInline]="true" [studioPartValue]="item.title">{{ text(id + '-name', item.title) }}</h3>
+                    <strong [studioPart]="id + '-amount'" [studioPartInline]="true" [studioPartValue]="'Sur demande'">{{ text(id + '-amount', 'Sur demande') }}</strong>
+                    <p [studioPart]="id + '-description'" [studioPartInline]="true" [studioPartValue]="item.description">{{ text(id + '-description', item.description) }}</p>
+                    <ng-container [ngTemplateOutlet]="booking" [ngTemplateOutletContext]="{ id: id + '-book' }" />
+                  </article>
+                }
+              </div>
+            }
+            @case ('about') {
+              <div class="about-grid">
+                <img studioPart="about-photo" [studioPartImage]="true" [studioPartValue]="'Équipe du cabinet'" width="640" height="450"
+                  [src]="photo('about-photo', '/clinical/clinic-team.webp')" [alt]="text('about-photo', 'Équipe du cabinet')" loading="lazy" />
+                <ng-container [ngTemplateOutlet]="heading" [ngTemplateOutletContext]="{
+                  id: section, title: cabinet()?.ownerName || 'Faites connaissance avec le cabinet',
+                  description: 'L’équipe vous accueille, répond à vos questions et vous accompagne au fil de vos consultations.'
+                }" />
+              </div>
+            }
+            @case ('testimonials') {
+              <ng-container [ngTemplateOutlet]="heading" [ngTemplateOutletContext]="{ id: section, title: 'Témoignages', description: '' }" />
+              <div class="clinic-grid" studioPart="testimonial-cards">
+                @for (number of [1, 2, 3]; track number) {
+                  @let id = 'testimonial-' + number;
+                  @if (text(id + '-quote', '') || iface.previewing()) {
+                    <blockquote class="clinic-card clinic-card-body" [studioPart]="id">
+                      <p [studioPart]="id + '-quote'" [studioPartInline]="true" [studioPartValue]="''">
+                        {{ text(id + '-quote', iface.previewing() ? 'Ajouter un témoignage' : '') }}
+                      </p>
+                      <cite [studioPart]="id + '-author'" [studioPartInline]="true" [studioPartValue]="''">
+                        {{ text(id + '-author', iface.previewing() ? 'Nom affiché' : '') }}
+                      </cite>
+                    </blockquote>
+                  }
+                }
+              </div>
+            }
+            @case ('faq') {
+              <ng-container [ngTemplateOutlet]="heading" [ngTemplateOutletContext]="{ id: section, title: 'Questions fréquentes', description: 'Les informations utiles avant votre rendez-vous.' }" />
+              <div class="questions" studioPart="faq-items">
+                @for (item of questions; track item.id) {
+                  @let id = 'faq-' + item.id;
+                  <details [studioPart]="id" [attr.open]="iface.previewing() ? '' : null">
+                    <summary [studioPart]="id + '-question'" [studioPartInline]="true" [studioPartValue]="item.question">{{ text(id + '-question', item.question) }}</summary>
+                    <p [studioPart]="id + '-answer'" [studioPartInline]="true" [studioPartValue]="item.answer">{{ text(id + '-answer', item.answer) }}</p>
+                  </details>
+                }
+              </div>
+            }
+            @case ('contact') {
+              <ng-container [ngTemplateOutlet]="heading" [ngTemplateOutletContext]="{ id: section, title: 'Prenez contact avec le cabinet', description: 'Demandez un rendez-vous ou retrouvez les coordonnées du cabinet.' }" />
+              <div class="contact-info" studioPart="contact-fields">
+                @if (phone() || iface.previewing()) {
+                  <div studioPart="contact-phone-block">
+                    <strong studioPart="contact-phone-label" [studioPartInline]="true" [studioPartValue]="'Téléphone'">{{ text('contact-phone-label', 'Téléphone') }}</strong>
+                    <a [attr.href]="tel()" studioPart="contact-phone" [studioPartInline]="true" [studioPartValue]="cabinet()?.phoneNumber ?? ''">
+                      {{ phone() || 'Ajouter un numéro' }}
+                    </a>
+                  </div>
+                }
+                @if (email() || iface.previewing()) {
+                  <div studioPart="contact-email-block">
+                    <strong studioPart="contact-email-label" [studioPartInline]="true" [studioPartValue]="'E-mail'">{{ text('contact-email-label', 'E-mail') }}</strong>
+                    <a [attr.href]="mail()" studioPart="contact-email" [studioPartInline]="true" [studioPartValue]="cabinet()?.email ?? ''">
+                      {{ email() || 'Ajouter une adresse e-mail' }}
+                    </a>
+                  </div>
+                }
+                @if (address() || iface.previewing()) {
+                  <div studioPart="contact-address-block">
+                    <strong studioPart="contact-address-label" [studioPartInline]="true" [studioPartValue]="'Adresse'">{{ text('contact-address-label', 'Adresse') }}</strong>
+                    <a [attr.href]="mapLink()" target="_blank" rel="noopener noreferrer" studioPart="contact-address" [studioPartInline]="true"
+                      [studioPartValue]="cabinet()?.address ?? ''">{{ address() || 'Ajouter une adresse' }}</a>
+                  </div>
+                }
+              </div>
+              <ng-container [ngTemplateOutlet]="booking" [ngTemplateOutletContext]="{ id: 'contact-book' }" />
+            }
+          }
+        </section>
+      }
+    </main>
+
+    <footer class="clinic-footer" studioPart="public-footer">
+      <strong studioPart="footer-name" [studioPartInline]="true" [studioPartValue]="name()">{{ text('footer-name', name()) }}</strong>
+      <a routerLink="/clinics" studioPart="footer-directory" [studioPartInline]="true" [studioPartValue]="'Voir tous les cabinets'">{{ text('footer-directory', 'Voir tous les cabinets') }}</a>
+      <a routerLink="/client" studioPart="footer-client" [studioPartInline]="true" [studioPartValue]="'Mon espace patient'">{{ text('footer-client', 'Mon espace patient') }}</a>
+    </footer>
+
+    <dialog #photoDialog class="photo-dialog" aria-label="Photo du cabinet">
+      @if (lightbox(); as photo) { <img [src]="photo.src" [alt]="photo.alt" /> }
+      <form method="dialog"><button class="clinic-button secondary" type="submit">Fermer</button></form>
+    </dialog>
+  }
+</div>
+
+<ng-template #heading let-id="id" let-title="title" let-description="description">
+  <header class="section-heading" [studioPart]="id + '-heading'">
+    <p class="section-kicker" [studioPart]="id + '-kicker'" [studioPartInline]="true" [studioPartValue]="sections[id]">{{ text(id + '-kicker', sections[id]) }}</p>
+    <h2 [studioPart]="id + '-title'" [studioPartInline]="true" [studioPartValue]="title">{{ text(id + '-title', title) }}</h2>
+    @if (description || text(id + '-intro', '') || iface.previewing()) {
+      <p [studioPart]="id + '-intro'" [studioPartInline]="true" [studioPartValue]="description">
+        {{ text(id + '-intro', description || (iface.previewing() ? 'Ajouter une introduction' : '')) }}
+      </p>
+    }
+  </header>
+</ng-template>
+
+<ng-template #booking let-id="id">
+  <a class="clinic-button" routerLink="/client" [queryParams]="{ cabinetId: cabinetId() }"
+    [studioPart]="id" [studioPartInline]="true" [studioPartValue]="'Prendre rendez-vous'">
+    {{ text(id, 'Prendre rendez-vous') }}
+  </a>
+</ng-template>

@@ -32,12 +32,14 @@ export interface RegistryScreen {
 }
 
 export const SCREEN_NAMES: Record<InterfaceScreen, string> = {
+  client: 'Client Workspace',
   login: 'Page de connexion',
   doctor: 'Espace docteur',
   secretaire: 'Espace secrétaire',
 };
 
 export const SCREEN_AUDIENCE: Record<InterfaceScreen, string> = {
+  client: 'les visiteurs du site',
   login: "toute l'équipe, avant connexion",
   doctor: 'vos docteurs',
   secretaire: 'vos secrétaires',
@@ -53,8 +55,8 @@ interface BlockInfo {
 }
 
 const WORKSPACE_BLOCKS: Record<string, BlockInfo> = {
-  brand: { name: 'Marque', kind: 'Logo et nom', texts: ['brandName', 'brandTagline'], lockNote: 'Toujours en haut du menu latéral.' },
-  header: { name: 'Titre de la page', kind: 'Barre du haut', texts: ['title'], lockNote: 'Toujours dans la barre du haut.' },
+  brand: { name: 'Marque', kind: 'Logo et nom', texts: ['brandName', 'brandTagline'] },
+  header: { name: 'Titre de la page', kind: 'Barre du haut', texts: ['title'] },
   brief: { name: 'Résumé du jour', kind: 'Carte du menu latéral', texts: ['briefEyebrow'] },
   nav: { name: 'Menu', kind: 'Navigation', texts: [] },
   owner: { name: 'Carte du docteur', kind: 'Carte du menu latéral', texts: ['ownerEyebrow'] },
@@ -64,6 +66,10 @@ const WORKSPACE_BLOCKS: Record<string, BlockInfo> = {
 };
 
 export const BLOCK_INFO: Record<InterfaceScreen, Record<string, BlockInfo>> = {
+  client: Object.fromEntries(Object.entries({
+    hero: 'Accueil', services: 'Services', gallery: 'Galerie', pricing: 'Tarifs',
+    about: 'Présentation', testimonials: 'Témoignages', faq: 'Questions fréquentes', contact: 'Contact',
+  }).map(([id, name]) => [id, { name, kind: 'Section publique', texts: [] }])),
   login: {
     brand: { name: 'Marque du cabinet', kind: 'Texte', texts: ['brandName'] },
     photo: { name: 'Photo', kind: 'Image', texts: ['photoAlt'] },
@@ -98,14 +104,16 @@ export const TEXT_LABELS: Record<string, string> = {
 };
 
 export const AREA_NAMES: Record<string, string> = {
+  page: 'Page publique',
   left: 'Colonne de gauche',
   right: 'Carte de connexion',
-  fixed: 'Toujours affiché',
+  fixed: 'Marque et titre',
   side: 'Menu latéral',
   main: 'Haut de chaque page',
 };
 
 export const NAV_LABELS: Record<InterfaceScreen, Record<string, string>> = {
+  client: {},
   login: {},
   doctor: {
     dashboard: 'Home',
@@ -151,7 +159,7 @@ export const ACCENT_SWATCHES: { hex: string; label: string }[] = [
 ];
 
 export function defaultInterface(): InterfaceLayout {
-  return { login: defaultLayout('login'), doctor: defaultLayout('doctor'), secretaire: defaultLayout('secretaire') };
+  return { login: defaultLayout('login'), doctor: defaultLayout('doctor'), secretaire: defaultLayout('secretaire'), client: defaultLayout('client') };
 }
 
 export function areaOf(screen: InterfaceScreen, blockId: string): string {
@@ -193,9 +201,8 @@ export function moveItem(items: ItemState[], id: string, toIndex: number): ItemS
   return reordered;
 }
 
-/** Shows or hides a menu entry or an indicator. A menu always keeps one visible entry. */
-export function setItemVisible(items: ItemState[], id: string, visible: boolean, keepOne: boolean): ItemState[] {
-  if (!visible && keepOne && items.filter((item) => item.visible && item.id !== id).length === 0) return items;
+/** Shows or hides a menu entry or an indicator. */
+export function setItemVisible(items: ItemState[], id: string, visible: boolean): ItemState[] {
   return items.map((item) => (item.id === id ? { ...item, visible } : item));
 }
 
@@ -209,7 +216,7 @@ export function setText(layout: ScreenLayout, key: string, value: string, defaul
 
 /** Screens whose draft differs from the given reference layout. */
 export function changedScreens(draft: InterfaceLayout, reference: InterfaceLayout): InterfaceScreen[] {
-  return (['login', 'doctor', 'secretaire'] as InterfaceScreen[]).filter(
+  return (['login', 'doctor', 'secretaire', 'client'] as const).filter(
     (screen) => !sameLayout(draft[screen], reference[screen]),
   );
 }
@@ -229,5 +236,13 @@ function canonical(layout: ScreenLayout) {
     accent: layout.accent?.toUpperCase() ?? null,
     dividers: layout.dividers,
     photoId: layout.photoId ?? null,
+    elements: Object.entries(layout.elements ?? {}).sort(([a], [b]) => a.localeCompare(b))
+      .map(([id, element]) => [
+        id, !!element.hidden, element.text ?? null, element.imageId ?? null,
+        (['desktop', 'tablet', 'phone'] as const).map((device) => {
+          const position = element.positions?.[device];
+          return position ? [position.x, position.y, position.width, position.pageY ?? null] : null;
+        }),
+      ]),
   };
 }

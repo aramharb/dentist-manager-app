@@ -45,4 +45,30 @@ describe('AppLanguageService', () => {
     expect(document.documentElement.lang).toBe('fr');
     expect(document.documentElement.dir).toBe('ltr');
   });
+
+  it('gives each wording a key the studio accepts, the same for the same wording', () => {
+    const key = AppLanguageService.textKey('  Add   Client ');
+    expect(key).toMatch(/^[a-z][a-z0-9-]{0,63}$/);
+    expect(key).toBe(AppLanguageService.textKey('Add Client'));
+    expect(key).not.toBe(AppLanguageService.textKey('Add client!'));
+  });
+
+  it("shows a cabinet's wording inside the workspace only", async () => {
+    const service = TestBed.inject(AppLanguageService);
+    const shell = document.createElement('div');
+    shell.className = 'secretary-shell';
+    shell.innerHTML = '<button> Add Client </button>';
+    const outside = document.createElement('p');
+    outside.textContent = 'Add Client';
+    document.body.append(shell, outside);
+
+    service.setCabinetTexts({ [AppLanguageService.textKey('Add Client')]: 'Nouveau patient' });
+
+    expect(shell.textContent).toBe(' Nouveau patient ');
+    expect(outside.textContent).toBe('Add Client');
+    service.setCabinetTexts({});
+    expect(shell.textContent).toBe(' Add Client ');
+    shell.remove();
+    outside.remove();
+  });
 });

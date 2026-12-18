@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
+import { isStudioPreviewWindow } from '../core/interface/studio-preview.service';
 import { ClientSessionService } from '../client/api/client-api.service';
 import { SessionService } from '../core/auth/session.service';
 
@@ -9,6 +10,11 @@ const CLIENT_PUBLIC = ['/api/client/login', '/api/client/register'];
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   if (!request.url.startsWith('/api')) {
     return next(request);
+  }
+
+  // The studio's preview shows the pages without the cabinet's records: their requests never leave.
+  if (isStudioPreviewWindow() && !request.url.startsWith('/api/public/')) {
+    return throwError(() => new HttpErrorResponse({ status: 403, statusText: 'Studio preview', url: request.url }));
   }
 
   // Client (patient) requests carry the client token; everything else carries the staff token.

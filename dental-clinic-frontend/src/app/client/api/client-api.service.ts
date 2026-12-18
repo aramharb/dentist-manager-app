@@ -2,6 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
+import { PublishedInterface } from '../../core/interface/interface.models';
 
 export interface CabinetBranding {
   cabinetId: number;
@@ -145,6 +146,14 @@ export class ClientApiService {
 
   cabinets(): Observable<CabinetBranding[]> {
     return this.http.get<CabinetBranding[]>('/api/public/cabinets');
+  }
+
+  cabinet(id: number): Observable<CabinetBranding> {
+    return this.http.get<CabinetBranding>(`/api/public/cabinets/${id}`);
+  }
+
+  clientWorkspace(id: number): Observable<PublishedInterface> {
+    return this.http.get<PublishedInterface>(`/api/public/cabinets/${id}/workspace`);
   }
 
   register(fullName: string, phone: string, password: string): Observable<AuthResponse> {

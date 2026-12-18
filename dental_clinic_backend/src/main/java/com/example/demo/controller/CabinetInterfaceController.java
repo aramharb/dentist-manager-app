@@ -2,7 +2,6 @@ package com.example.demo.controller;
 
 import java.io.IOException;
 import java.security.Principal;
-import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,8 +22,8 @@ import jakarta.validation.Valid;
 
 /**
  * Interface studio. The manager arranges the screens of their own cabinet (taken from the login);
- * doctors and secretaries read the live layout of their workspace; the login page of a cabinet is
- * read by its code before sign-in.
+ * doctors and secretaries read the live layout of their workspace. The admin arranges any cabinet through the
+ * {@code /api/admin/cabinets/{id}/interface} routes.
  */
 @RestController
 public class CabinetInterfaceController {
@@ -80,6 +79,47 @@ public class CabinetInterfaceController {
         return serve(interfaceService.image(manager(principal).requireCabinetId(), id), CacheControl.noStore());
     }
 
+    // ------------------------------------------------------------------ admin (any cabinet)
+
+    @GetMapping("/api/admin/cabinets/{id}/interface")
+    public InterfaceDto.ManagerState adminState(@PathVariable Long id, Principal principal) {
+        admin(principal);
+        return interfaceService.state(interfaceService.requireCabinet(id));
+    }
+
+    @GetMapping("/api/admin/cabinets/{id}/interface/registry")
+    public List<InterfaceRegistry.ScreenDef> adminRegistry(@PathVariable Long id, Principal principal) {
+        admin(principal);
+        return InterfaceRegistry.all();
+    }
+
+    @PutMapping("/api/admin/cabinets/{id}/interface/draft")
+    public InterfaceDto.ManagerState adminSaveDraft(@PathVariable Long id,
+            @Valid @RequestBody InterfaceDto.DraftRequest request, Principal principal) {
+        ClinicPrincipal actor = admin(principal);
+        return interfaceService.saveDraft(actor, interfaceService.requireCabinet(id), request);
+    }
+
+    @PostMapping("/api/admin/cabinets/{id}/interface/publish")
+    public InterfaceDto.ManagerState adminPublish(@PathVariable Long id,
+            @Valid @RequestBody InterfaceDto.PublishRequest request, Principal principal, HttpServletRequest http) {
+        ClinicPrincipal actor = admin(principal);
+        return interfaceService.publish(actor, interfaceService.requireCabinet(id), request, http.getRemoteAddr());
+    }
+
+    @PostMapping("/api/admin/cabinets/{id}/interface/images")
+    public InterfaceDto.ImageUploaded adminUpload(@PathVariable Long id, @RequestParam("file") MultipartFile file,
+            Principal principal) throws IOException {
+        ClinicPrincipal actor = admin(principal);
+        return interfaceService.uploadImage(actor, interfaceService.requireCabinet(id), file.getBytes());
+    }
+
+    @GetMapping("/api/admin/cabinets/{id}/interface/images/{imageId}")
+    public ResponseEntity<byte[]> adminImage(@PathVariable Long id, @PathVariable Long imageId, Principal principal) {
+        admin(principal);
+        return serve(interfaceService.image(id, imageId), CacheControl.noStore());
+    }
+
     // ------------------------------------------------------------------ staff (own workspace)
 
     @GetMapping("/api/interface/me")
@@ -87,16 +127,14 @@ public class CabinetInterfaceController {
         return interfaceService.forStaff(ClinicPrincipal.require(principal));
     }
 
-    // ------------------------------------------------------------------ public login page
-
-    @GetMapping("/api/public/login-interface/{code}")
-    public InterfaceDto.LoginInterface login(@PathVariable String code) {
-        return interfaceService.forLogin(code);
+    @GetMapping("/api/public/cabinets/{id}/workspace")
+    public ResponseEntity<InterfaceDto.Published> clientWorkspace(@PathVariable Long id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(interfaceService.forPublicCabinet(id));
     }
 
-    @GetMapping("/api/public/login-interface/{code}/photo")
-    public ResponseEntity<byte[]> loginPhoto(@PathVariable String code) {
-        return serve(interfaceService.loginPhoto(code), CacheControl.maxAge(Duration.ofMinutes(10)).cachePublic());
+    @GetMapping("/api/public/cabinets/{id}/workspace/images/{imageId}")
+    public ResponseEntity<byte[]> clientWorkspaceImage(@PathVariable Long id, @PathVariable Long imageId) {
+        return serve(interfaceService.publicImage(id, imageId), CacheControl.noStore());
     }
 
     private static ResponseEntity<byte[]> serve(Optional<CabinetInterfaceService.Image> image, CacheControl cache) {
@@ -106,6 +144,14 @@ public class CabinetInterfaceController {
                 .header("X-Content-Type-Options", "nosniff")
                 .body(found.data()))
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    private static ClinicPrincipal admin(Principal principal) {
+        ClinicPrincipal actor = ClinicPrincipal.require(principal);
+        if (!actor.hasRole("admin")) {
+            throw new MessagingAccessDeniedException("Only an admin can change another cabinet's interface.");
+        }
+        return actor;
     }
 
     private static ClinicPrincipal manager(Principal principal) {
